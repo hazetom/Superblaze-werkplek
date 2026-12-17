@@ -169,6 +169,27 @@ export function openPerKanaal(team, kanaal) {
   return n;
 }
 
+// De snelle lijn: een GitHub Action die binnen een paar minuten antwoordt (zie scripts/lijn.mjs in de datarepo).
+export const SNEL = ['bericht', 'antwoord', 'reactie'];
+
+export function viaGithub(model) {
+  return { snelle_lijn: false, vaste_runs: false, per_dag: 20, minuten_per_maand: 2000, ...(model?.bedrijf?.via_github || {}) };
+}
+
+// Hoeveel berichten Tom vandaag via de snelle lijn aan dit team stuurde.
+export function snelVandaag(team, nu = new Date()) {
+  const dag = nu.toDateString();
+  return team.postvak.filter((p) => SNEL.includes(p.soort) && p.datum && new Date(p.datum).toDateString() === dag).length;
+}
+
+// Antwoordt dit team op een nieuw bericht via de snelle lijn?
+export function snelleLijn(model, teamId) {
+  const g = viaGithub(model);
+  const team = model?.teams?.[teamId];
+  if (!g.snelle_lijn || !team || team.cfg.status !== 'actief') return { aan: false, g };
+  return { aan: snelVandaag(team) < g.per_dag, vol: snelVandaag(team) >= g.per_dag, g };
+}
+
 export function gelezen(team, postvakId) {
   return team.verwerkt?.[postvakId] || null;
 }

@@ -1,0 +1,196 @@
+// Rooktest van de werkplek: opent de app in Chrome met een nep-repo en loopt de belangrijkste schermen langs.
+// GitHub zelf wordt niet gebruikt: alle verzoeken aan api.github.com beantwoordt de test.
+//
+// Gebruik: node test/rook.mjs
+// Nodig: playwright-core en Chrome.
+//   PW_DIR  map waar playwright-core staat (npm install --prefix <map> playwright-core). Anders naast de app.
+//   CHROME  pad naar Chrome. Anders het gewone pad op Linux, Windows of Mac.
+//   SCHERMEN  een map: dan bewaart de test daar een schermafdruk van elk scherm.
+// Geeft "Rooktest geslaagd" of stopt met een fout en de reden.
+
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
+import { join, extname, normalize, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+
+function laadPlaywright() {
+  const plekken = [process.env.PW_DIR, APP].filter(Boolean);
+  for (const p of plekken) {
+    try { return createRequire(join(p, 'noop.js'))('playwright-core'); } catch { /* volgende */ }
+  }
+  console.error('playwright-core niet gevonden. Installeer het met: npm install --prefix <map> playwright-core, en zet PW_DIR op die map.');
+  process.exit(2);
+}
+
+function vindChrome() {
+  const kandidaten = [
+    process.env.CHROME,
+    '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  ].filter(Boolean);
+  const pad = kandidaten.find((k) => existsSync(k));
+  if (!pad) { console.error('Chrome niet gevonden. Zet CHROME op het pad.'); process.exit(2); }
+  return pad;
+}
+
+// ---------- de nep-repo ----------
+
+const nu = new Date();
+const iso = (d) => d.toISOString().replace(/\.\d{3}Z$/, '+00:00');
+const gisteren = new Date(nu.getTime() - 26 * 3600 * 1000);
+
+const bestanden = new Map(Object.entries({
+  'bedrijf.json': JSON.stringify({
+    naam: 'Superblaze', tijdzone: 'Europe/Amsterdam',
+    via_github: { snelle_lijn: true, vaste_runs: false, per_dag: 20, minuten_per_maand: 2000 },
+    teams: [
+      { id: 'groovy', naam: 'Groovy', project: 'Groove 21', rolTekst: 'Groovy zoekt optredens', kleur: '#D9661F', gloed: '#FFCBA4', status: 'actief', statustekst: '', model: 'Sonnet', ritme: [{ dag: 'wo', tijd: '23:12' }], taart: 5, link: null, kanalen: ['updates', 'vragen', 'besluiten', 'te-versturen'], tabs: ['pijplijn'] },
+      { id: 'max', naam: 'Max', project: 'Hoofdkantoor', rolTekst: 'Max houdt het geheel bij', kleur: '#3A3A3C', gloed: '#D1D1D6', status: 'actief', statustekst: '', model: 'Sonnet', ritme: [{ dag: 'zo', tijd: '07:30' }], taart: 3, link: null, kanalen: ['weekrapport', 'systeem'], tabs: ['taart'] },
+      { id: 'bouwer', naam: 'Bouwer', project: 'Werkplek en systeem', rolTekst: 'De bouwer verbetert de werkplek', kleur: '#4A6382', gloed: '#C9D6E6', status: 'actief', statustekst: 'Op afroep, via #bouwen', model: 'Opus', ritme: [], taart: 0, link: null, kanalen: ['bouwen'], tabs: [] },
+    ],
+  }, null, 2),
+  'teams/groovy/stand.md': '# Stand van Groovy\n\nProef.\n',
+  'teams/groovy/logboek.md': `- ${iso(gisteren).slice(0, 10)} 23:20 | Proefrun. |\n`,
+  'teams/groovy/verwerkt.json': JSON.stringify({ postvak: {} }),
+  'teams/groovy/berichten/2026-01-01T1200-groovy-1.json': JSON.stringify({ id: '2026-01-01T1200-groovy-1', team: 'groovy', kanaal: 'vragen', soort: 'vraag', datum: iso(gisteren), titel: 'Proefvraag', tekst: 'Klopt dit?', wacht_op_tom: true }),
+  'teams/groovy/te-versturen/2099-01-01-proef.md': '---\nid: 2099-01-01-proef\naan: Secretariaat\norganisatie: Proef\nkanaal: mail\nadres: info@voorbeeld.nl\nbron: https://voorbeeld.nl\nonderwerp: Proef\nsoort: eerste\nstatus: klaar\ngmail_account: proef@gmail.com\ngmail_concept: 18c2f5a3b4d6e7f8\n---\nHoi,\n\nProef.\n',
+  'teams/max/stand.md': '# Stand van Max\n',
+  'teams/bouwer/stand.md': '# Stand van de bouwer\n',
+  'teams/bouwer/verwerkt.json': JSON.stringify({ postvak: {} }),
+}));
+
+let teller = 0;
+const shaVan = new Map();
+const sha = (pad) => { if (!shaVan.has(pad)) shaVan.set(pad, String(++teller).padStart(40, '0')); return shaVan.get(pad); };
+const geschreven = [];
+
+async function github(route) {
+  const req = route.request();
+  const url = new URL(req.url());
+  const p = decodeURIComponent(url.pathname);
+  const json = (status, body) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  if (/^\/repos\/[^/]+\/[^/]+$/.test(p)) return json(200, { name: 'Superblaze', default_branch: 'main', permissions: { push: true } });
+  if (p.includes('/git/trees/')) return json(200, { tree: [...bestanden.keys()].map((pad) => ({ path: pad, type: 'blob', sha: sha(pad) })) });
+  const blob = p.match(/\/git\/blobs\/(\w+)$/);
+  if (blob) {
+    const pad = [...shaVan.entries()].find(([, s]) => s === blob[1])?.[0];
+    return pad ? json(200, { content: Buffer.from(bestanden.get(pad)).toString('base64') }) : json(404, { message: 'Not Found' });
+  }
+  const inhoud = p.match(/\/contents\/(.+)$/);
+  if (inhoud) {
+    const pad = inhoud[1];
+    if (req.method() === 'PUT') {
+      const body = JSON.parse(req.postData() || '{}');
+      bestanden.set(pad, Buffer.from(body.content, 'base64').toString('utf8'));
+      shaVan.delete(pad);
+      geschreven.push(pad);
+      return json(201, { content: { path: pad, sha: sha(pad) } });
+    }
+    if (!bestanden.has(pad)) return json(404, { message: 'Not Found' });
+    return json(200, { sha: sha(pad), content: Buffer.from(bestanden.get(pad)).toString('base64') });
+  }
+  return json(404, { message: 'Not Found' });
+}
+
+// ---------- de app serveren ----------
+
+const server = http.createServer(async (req, res) => {
+  let pad = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '');
+  if (!pad || pad.endsWith('/') || pad.endsWith('\\')) pad += 'index.html';
+  if (pad.startsWith('..')) { res.writeHead(403); return res.end(); }
+  try {
+    const data = await readFile(join(APP, pad));
+    res.writeHead(200, { 'content-type': TYPES[extname(pad)] || 'application/octet-stream', 'cache-control': 'no-store' });
+    res.end(data);
+  } catch {
+    res.writeHead(404);
+    res.end();
+  }
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const basis = `http://127.0.0.1:${server.address().port}`;
+
+// ---------- de test ----------
+
+const { chromium } = laadPlaywright();
+const browser = await chromium.launch({ executablePath: vindChrome(), headless: true });
+const fouten = [];
+let stap = 'starten';
+const SCHERMEN = process.env.SCHERMEN;
+if (SCHERMEN) mkdirSync(SCHERMEN, { recursive: true });
+let nr = 0;
+const foto = async (page, naam) => { if (SCHERMEN) await page.screenshot({ path: join(SCHERMEN, `${String(++nr).padStart(2, '0')}-${naam}.png`) }); };
+try {
+  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 860 } });
+  await context.addInitScript(() => {
+    localStorage.setItem('sb:instellingen', JSON.stringify({ token: 'proef', owner: 'hazetom', repo: 'Superblaze', branch: 'main' }));
+  });
+  await context.route('https://api.github.com/**', github);
+  const page = await context.newPage();
+  page.on('pageerror', (e) => fouten.push(`fout in de pagina: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error') fouten.push(`console: ${m.text()}`); });
+
+  stap = 'Home';
+  await page.goto(`${basis}/#/`);
+  await page.getByText('Groovy', { exact: true }).first().waitFor({ timeout: 15000 });
+  await page.getByText('Bouwer', { exact: true }).first().waitFor({ timeout: 5000 });
+  await foto(page, 'home');
+
+  stap = 'kanaal #vragen';
+  await page.goto(`${basis}/#/t/groovy/k/vragen`);
+  await page.getByText('Proefvraag').first().waitFor({ timeout: 10000 });
+  await page.getByText('antwoordt binnen een paar minuten').first().waitFor({ timeout: 5000 });
+
+  stap = 'bericht sturen';
+  await page.getByPlaceholder('Bericht aan Groovy in #vragen').fill('Hoe staat het ervoor?');
+  await page.locator('.schrijfvak').getByRole('button', { name: 'Stuur', exact: true }).click();
+  await page.getByText('Groovy leest het, antwoord binnen een paar minuten.').first().waitFor({ timeout: 10000 });
+  await page.locator('.leest').first().waitFor({ timeout: 5000 });
+  await page.getByText('Groovy leest het nu, via de snelle lijn').first().waitFor({ timeout: 5000 });
+  await foto(page, 'leest-het');
+  const postvak = geschreven.find((p) => p.startsWith('teams/groovy/postvak/'));
+  if (!postvak) throw new Error('het bericht kwam niet in het postvak');
+  const bericht = JSON.parse(bestanden.get(postvak));
+  if (bericht.soort !== 'bericht' || bericht.kanaal !== 'vragen' || bericht.van !== 'tom') throw new Error(`het bericht klopt niet: ${JSON.stringify(bericht)}`);
+
+  stap = 'antwoord komt binnen';
+  bestanden.set('teams/groovy/verwerkt.json', JSON.stringify({ postvak: { [bericht.id]: iso(new Date()) } }));
+  shaVan.delete('teams/groovy/verwerkt.json');
+  await page.locator('.leest').first().waitFor({ state: 'detached', timeout: 30000 });
+
+  stap = '#te-versturen';
+  await page.goto(`${basis}/#/t/groovy/k/te-versturen`);
+  await page.getByText('Open in Gmail').first().waitFor({ timeout: 10000 });
+  await foto(page, 'te-versturen');
+
+  stap = '#bouwen';
+  await page.goto(`${basis}/#/t/bouwer/k/bouwen`);
+  await page.getByPlaceholder('Bericht aan Bouwer in #bouwen').waitFor({ timeout: 10000 });
+  await foto(page, 'bouwen');
+
+  stap = 'Instellingen';
+  await page.goto(`${basis}/#/instellingen`);
+  await page.getByText('Snelle lijn', { exact: true }).first().waitFor({ timeout: 10000 });
+  await page.getByText('Vaste runs via GitHub').first().waitFor({ timeout: 5000 });
+  await page.getByText('Snelle lijn', { exact: true }).first().scrollIntoViewIfNeeded();
+  await foto(page, 'instellingen');
+} catch (e) {
+  fouten.unshift(`${stap}: ${e.message.split('\n')[0]}`);
+} finally {
+  await browser.close();
+  server.close();
+}
+
+if (fouten.length) {
+  console.error('Rooktest mislukt:');
+  for (const f of fouten) console.error(`- ${f}`);
+  process.exit(1);
+}
+console.log('Rooktest geslaagd: Home, een kanaal, een bericht met snel antwoord, concepten, #bouwen en Instellingen werken.');

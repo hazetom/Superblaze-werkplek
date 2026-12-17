@@ -343,3 +343,12 @@ td.waarschuw { color: #B3261E; font-weight: 700; }
   .postvak { flex: 1 1 auto; max-height: none; align-self: stretch; }
   .zijbalk { width: 210px; }
 }
+
+/* Het team leest je bericht via de snelle lijn */
+.leest { display: flex; align-items: center; gap: 8px; margin: 10px 2px 4px; font-size: 13px; color: var(--tekst-2); }
+.leest .puntjes { display: inline-flex; gap: 3px; }
+.leest .puntjes i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .35; animation: puntje 1.2s infinite ease-in-out; }
+.leest .puntjes i:nth-child(2) { animation-delay: .2s; }
+.leest .puntjes i:nth-child(3) { animation-delay: .4s; }
+@keyframes puntje { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: .9; transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .leest .puntjes i { animation: none; opacity: .6; } }

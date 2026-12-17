@@ -7,7 +7,7 @@ const html = htm.bind(h);
 
 const ACHTERGROND = {
   iris: '#EEE9FF', groovy: '#FFEBDC', pip: '#E2F5E6', coda: '#F8E8E2', echo: '#FFE3EE',
-  max: '#E8E8ED', warren: '#E4ECF7', athena: '#DDF2EF', tom: '#1D1D1F',
+  max: '#E8E8ED', warren: '#E4ECF7', athena: '#DDF2EF', tom: '#1D1D1F', bouwer: '#E3EAF2',
 };
 
 const VORM = {
@@ -19,6 +19,7 @@ const VORM = {
   max: html`<circle cx="24" cy="25" r="15" fill="#3A3A3C"/><path d="M24 25V10a15 15 0 0 1 13 7.5z" fill="#A1A1A6"/><circle cx="19" cy="28" r="2.2" fill="#FFF"/><circle cx="27" cy="28" r="2.2" fill="#FFF"/><path d="M19.5 33q3.5 3 7 0" stroke="#FFF" stroke-width="1.8" fill="none" stroke-linecap="round"/>`,
   warren: html`<path d="M24 13q-1-6 5-7q0 6-5 7z" fill="#2E7D5B"/><circle cx="24" cy="28" r="14" fill="#1F4E8C"/><circle cx="19.5" cy="26" r="2.2" fill="#FFF"/><circle cx="28.5" cy="26" r="2.2" fill="#FFF"/><path d="M20.5 31.5q3.5 3 7 0" stroke="#FFF" stroke-width="1.8" fill="none" stroke-linecap="round"/>`,
   athena: html`<path d="M12.5 17L14 7.5L20.5 13z" fill="#0F7A73"/><path d="M35.5 17L34 7.5L27.5 13z" fill="#0F7A73"/><ellipse cx="24" cy="27" rx="13.5" ry="14" fill="#0F7A73"/><circle cx="18.6" cy="23.5" r="4.6" fill="#FFF"/><circle cx="29.4" cy="23.5" r="4.6" fill="#FFF"/><circle cx="18.6" cy="23.5" r="2" fill="#0B4F4A"/><circle cx="29.4" cy="23.5" r="2" fill="#0B4F4A"/><path d="M22.4 28.6h3.2l-1.6 2.8z" fill="#E8A93A"/>`,
+  bouwer: html`<circle cx="24" cy="28" r="13" fill="#4A6382"/><path d="M11.5 21.5a12.5 10 0 0 1 25 0z" fill="#F2B33D"/><rect x="9" y="20" width="30" height="3.4" rx="1.7" fill="#F2B33D"/><rect x="22.6" y="11.5" width="2.8" height="5" rx="1.2" fill="#E09E22"/><circle cx="19.5" cy="28" r="2.2" fill="#FFF"/><circle cx="28.5" cy="28" r="2.2" fill="#FFF"/><path d="M20 33q4 3.2 8 0" stroke="#FFF" stroke-width="1.8" fill="none" stroke-linecap="round"/>`,
   tom: html`<text x="24" y="30" text-anchor="middle" font-size="17" font-weight="700" fill="#FFF" font-family="system-ui, sans-serif">T</text>`,
 };
 

@@ -4,7 +4,7 @@ import { h, render } from '../vendor/preact.js';
 import { useState, useEffect, useCallback, useRef } from '../vendor/hooks.js';
 import htm from '../vendor/htm.js';
 import { GitHub } from './github.js';
-import { laadAlles, wisCache } from './model.js';
+import { laadAlles, wisCache, snelleLijn, SNEL } from './model.js';
 import { nieuwId, nuIso, bytesToB64, veiligeBestandsnaam, MAX_BIJLAGE } from './util.js';
 import { Home } from './home.js';
 import { Werkplek } from './werkplek.js';
@@ -55,7 +55,10 @@ function App() {
   const [fout, setFout] = useState(null);
   const [route, setRoute] = useState(leesRoute);
   const [melding, setMelding] = useState(null);
+  const [wacht, setWacht] = useState({}); // team -> bericht van Tom waar de snelle lijn op antwoordt
   const ghRef = useRef(null);
+  const modelRef = useRef(null);
+  modelRef.current = model;
 
   ghRef.current = cfg ? new GitHub(cfg) : null;
 
@@ -89,6 +92,32 @@ function App() {
     return () => { clearInterval(elke); document.removeEventListener('visibilitychange', zicht); };
   }, [cfg, herlaad]);
 
+  // Wacht Tom op een snel antwoord, ververs dan elke 15 seconden tot het team het bericht verwerkt heeft.
+  const wachtend = Object.keys(wacht).length > 0;
+  useEffect(() => {
+    if (!wachtend) return undefined;
+    const elke = setInterval(() => herlaad(true), 15000);
+    return () => clearInterval(elke);
+  }, [wachtend, herlaad]);
+
+  useEffect(() => {
+    if (!model || !wachtend) return;
+    const over = {};
+    let veranderd = false;
+    for (const [teamId, w] of Object.entries(wacht)) {
+      const t = model.teams[teamId];
+      const maxDuur = (teamId === 'bouwer' ? 35 : 15) * 60000;
+      if (!t || t.verwerkt?.[w.id]) { veranderd = true; continue; }
+      if (Date.now() - w.sinds > maxDuur) {
+        veranderd = true;
+        toon(`Nog geen antwoord van ${t.cfg.naam}. Het bericht staat klaar voor de volgende run.`);
+        continue;
+      }
+      over[teamId] = w;
+    }
+    if (veranderd) setWacht(over);
+  }, [model]);
+
   const toon = useCallback((tekst, soort = 'ok') => {
     setMelding({ tekst, soort });
     setTimeout(() => setMelding(null), 3500);
@@ -98,6 +127,7 @@ function App() {
   // Bijlagen komen eerst in postvak/bijlagen/, daarna het bericht met de paden erin.
   const schrijfPostvak = useCallback((teamId, inhoud, boodschap, bestanden = [], gelukt = 'Opgeslagen. Het team leest het bij de volgende run.') => naElkaar(async () => {
     const gh = ghRef.current;
+    const snel = SNEL.includes(inhoud.soort) ? snelleLijn(modelRef.current, teamId) : { aan: false };
     const id = nieuwId(teamId, inhoud.soort);
     const entry = { id, datum: nuIso(), van: 'tom', ...inhoud };
     const pad = `teams/${teamId}/postvak/${id}.json`;
@@ -127,7 +157,15 @@ function App() {
       const t = m.teams[teamId];
       return { ...m, teams: { ...m.teams, [teamId]: { ...t, postvak: [...t.postvak, { ...entry, pad }] } } };
     });
-    toon(gelukt);
+    const naam = modelRef.current?.teams?.[teamId]?.cfg?.naam || teamId;
+    if (snel.aan) {
+      setWacht((w) => ({ ...w, [teamId]: { id, sinds: Date.now() } }));
+      toon(teamId === 'bouwer' ? 'De bouwer leest het. Een kleine wijziging staat meestal binnen een kwartier live.' : `${naam} leest het, antwoord binnen een paar minuten.`);
+    } else if (snel.vol) {
+      toon(`Opgeslagen. Vandaag gingen er al ${snel.g.per_dag} berichten via de snelle lijn, dus ${naam} leest dit bij de volgende run.`);
+    } else {
+      toon(gelukt);
+    }
     setTimeout(() => herlaad(true), 4000);
     return entry;
   }), [herlaad, toon]);
@@ -164,7 +202,7 @@ function App() {
 
   if (!cfg) return html`<${Achtergrond} /><${Inloggen} onVerbind=${verbind} />`;
 
-  const ctx = { model, gh: ghRef.current, cfg, route, schrijfPostvak, wijzigBedrijf, herlaad, laden, toon };
+  const ctx = { model, gh: ghRef.current, cfg, route, schrijfPostvak, wijzigBedrijf, herlaad, laden, toon, wacht };
 
   let inhoud;
   if (route.pagina === 'instellingen') inhoud = html`<${Instellingen} ...${ctx} onVerbind=${verbind} onMeldAf=${meldAf} />`;

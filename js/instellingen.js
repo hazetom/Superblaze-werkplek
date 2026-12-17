@@ -71,6 +71,11 @@ export function Instellingen(ctx) {
     if (t) t.status = status;
   }, `Tom zet ${id} op ${status}`);
 
+  const g = { snelle_lijn: false, vaste_runs: false, per_dag: 20, minuten_per_maand: 2000, ...(model?.bedrijf?.via_github || {}) };
+  const zetGithub = (sleutel, waarde, boodschap) => wijzigBedrijf((b) => {
+    b.via_github = { snelle_lijn: false, vaste_runs: false, per_dag: 20, minuten_per_maand: 2000, ...(b.via_github || {}), [sleutel]: waarde };
+  }, boodschap);
+
   return html`<main class="midden breed">
     <div class="glas kaartje">
       <a class="terug" href="#/">‹ Terug</a>
@@ -95,6 +100,27 @@ export function Instellingen(ctx) {
               ? html`<button class="knop p" onClick=${() => zetStatus(t.id, 'actief')}>Weer aan</button>`
               : html`<span class="sub">Zet je via Claude aan</span>`}
         </div>`)}
+      </div>` : null}
+
+${model?.bedrijf ? html`<h2>Snelle lijn</h2>
+      <p>Met de snelle lijn antwoordt een team binnen een paar minuten op je bericht en doet het kleine klussen meteen. Groot werk komt in de volgende run. Het draait in GitHub, op je Claude-abonnement. Zet hem pas aan als het geheim <b>CLAUDE_CODE_OAUTH_TOKEN</b> in GitHub staat.</p>
+      <div class="team-regel">
+        <div class="tr-naam"><b>Snelle lijn</b><div class="sub">${g.snelle_lijn ? `Aan, hooguit ${g.per_dag} berichten per team per dag` : 'Uit: een team leest je bericht bij de volgende run'}</div></div>
+        ${g.snelle_lijn
+          ? html`<button class="knop" onClick=${() => zetGithub('snelle_lijn', false, 'Tom zet de snelle lijn uit')}>Uitzetten</button>`
+          : html`<button class="knop p" onClick=${() => zetGithub('snelle_lijn', true, 'Tom zet de snelle lijn aan')}>Aanzetten</button>`}
+      </div>
+      <div class="team-regel">
+        <div class="tr-naam"><b>Berichten per team per dag</b><div class="sub">Daarboven wacht een bericht op de volgende run. Zo blijft GitHub binnen de gratis minuten.</div></div>
+        <select class="knop" value=${String(g.per_dag)} onChange=${(e) => zetGithub('per_dag', Number(e.target.value), `Tom zet de snelle lijn op ${e.target.value} per dag`)}>
+          ${[5, 10, 20, 30].map((n) => html`<option value=${String(n)}>${n}</option>`)}
+        </select>
+      </div>
+      <div class="team-regel">
+        <div class="tr-naam"><b>Vaste runs via GitHub</b><div class="sub">${g.vaste_runs ? 'Aan: de vaste runs draaien in GitHub. Zet de geplande taken in Claude uit, anders draait een team twee keer.' : 'Uit: de vaste runs draaien als geplande taak in Claude'}</div></div>
+        ${g.vaste_runs
+          ? html`<button class="knop" onClick=${() => zetGithub('vaste_runs', false, 'Tom zet de vaste runs terug naar Claude')}>Terug naar Claude</button>`
+          : html`<button class="knop" onClick=${() => { if (confirm('De vaste runs naar GitHub verhuizen? Zet daarna de drie geplande taken in Claude uit.')) zetGithub('vaste_runs', true, 'Tom verhuist de vaste runs naar GitHub'); }}>Naar GitHub</button>`}
       </div>` : null}
 
       <h2>Op je telefoon</h2>

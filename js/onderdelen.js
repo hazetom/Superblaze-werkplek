@@ -37,10 +37,11 @@ export function Teller({ n, rood }) {
   return html`<span class=${'teller' + (rood ? ' rood' : '')}>${n}</span>`;
 }
 
-export function leesStatus(team, entry) {
+export function leesStatus(team, entry, ctx) {
   const tijd = gelezen(team, entry.id);
   const naam = team.cfg.naam;
   if (tijd) return { klaar: true, tekst: `Gelezen door ${naam}, ${wanneer(tijd)}` };
+  if (ctx?.wacht?.[team.id]?.id === entry.id) return { klaar: false, tekst: `${naam} leest het nu, via de snelle lijn` };
   if (team.cfg.status === 'actief') {
     const v = volgendeRun(team.cfg.ritme);
     return { klaar: false, tekst: v ? `${naam} leest dit bij de volgende run: ${runTijd(v)}` : `${naam} leest dit bij de volgende run` };
@@ -67,7 +68,7 @@ export function Bericht({ team, b, ctx, toonTeam = false }) {
       ${b.soort === 'besluit' && b.als_je_niets_doet ? html`<div class="niets">Als je niets doet: ${b.als_je_niets_doet}</div>` : null}
       <${Bijlagen} lijst=${b.bijlagen} ctx=${ctx} />
       ${(b.soort === 'besluit' || b.soort === 'vraag') && b.wacht_op_tom !== false
-        ? (antwoord ? html`<${Antwoord} team=${team} b=${b} a=${antwoord} />` : html`<${AntwoordForm} team=${team} b=${b} ctx=${ctx} />`)
+        ? (antwoord ? html`<${Antwoord} team=${team} b=${b} a=${antwoord} ctx=${ctx} />` : html`<${AntwoordForm} team=${team} b=${b} ctx=${ctx} />`)
         : null}
       ${run ? html`<a class="run-link" href=${run} target="_blank" rel="noopener noreferrer">Bekijk de run</a>` : null}
     </div>
@@ -84,7 +85,7 @@ export function Bijlagen({ lijst, ctx }) {
 }
 
 function TomBericht({ team, b, ctx }) {
-  const s = leesStatus(team, b);
+  const s = leesStatus(team, b, ctx);
   return html`<article class="bericht van-tom">
     <${Avatar} team="tom" size=${34} />
     <div class="bericht-lijf">
@@ -96,8 +97,8 @@ function TomBericht({ team, b, ctx }) {
   </article>`;
 }
 
-function Antwoord({ team, b, a }) {
-  const s = leesStatus(team, a);
+function Antwoord({ team, b, a, ctx }) {
+  const s = leesStatus(team, a, ctx);
   const keuze = (b.opties || []).find((o) => o.id === a.keuze);
   return html`<div class="antwoord">
     <div class="antwoord-kop">Jouw antwoord, ${wanneer(a.datum)}</div>

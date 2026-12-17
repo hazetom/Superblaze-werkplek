@@ -11,6 +11,7 @@ In deze repo staat alleen code. Geen gegevens, geen sleutels.
 - Tom schrijft alleen in `teams/<naam>/postvak/` en, om een team te pauzeren, in `bedrijf.json`. De teams schrijven nooit in die bestanden.
 - De app verstuurt nooit iets. Hij opent je mail of kopieert een tekst.
 - Tekst van de teams wordt opgeschoond voordat hij op het scherm komt, omdat die deels van het web komt.
+- Staat de snelle lijn aan (`via_github` in `bedrijf.json`), dan ziet Tom na het versturen "<team> leest het". De app ververst dan elke 15 seconden tot het team het bericht verwerkt heeft, hooguit een kwartier (bij de bouwer 35 minuten). Het antwoord zelf komt van een GitHub Action in de datarepo.
 
 ## Bestanden
 
@@ -24,8 +25,20 @@ In deze repo staat alleen code. Geen gegevens, geen sleutels.
 | `js/home.js`, `js/werkplek.js`, `js/concepten.js`, `js/tabs.js`, `js/instellingen.js` | De schermen |
 | `vendor/` | Preact, htm, marked en DOMPurify, als losse bestanden |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installeren op het startscherm |
+| `test/rook.mjs` | Rooktest: opent de app in Chrome met een nep-repo en loopt de schermen langs |
 
 Er is geen bouwstap. Wat in deze repo staat, is wat GitHub Pages toont.
+
+## Testen
+
+Draai de rooktest voor elke push:
+
+```
+npm install --prefix /tmp/pw playwright-core
+PW_DIR=/tmp/pw node test/rook.mjs
+```
+
+Hij gebruikt de Chrome die op de computer staat (of `CHROME=<pad>`) en praat niet met GitHub. Met `SCHERMEN=<map>` bewaart hij van elk scherm een afdruk.
 
 ## Licenties van de bibliotheken
 

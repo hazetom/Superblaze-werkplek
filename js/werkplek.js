@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from '../vendor/hooks.js';
 import { html, Bericht, Md, Teller, Leeg } from './onderdelen.js';
 import { Avatar } from './avatars.js';
-import { openItems, openPerKanaal, kanaalBerichten, logRegels } from './model.js';
+import { openItems, openPerKanaal, kanaalBerichten, logRegels, snelleLijn, viaGithub } from './model.js';
 import { wanneer, volgendeRun, ritmeTekst, veiligeUrl, runTijd, MAX_BIJLAGE, grootte, zelfdeDag, datum } from './util.js';
 import { Concepten } from './concepten.js';
 import { Tab, TAB_NAAM } from './tabs.js';
@@ -22,6 +22,7 @@ const KANAAL_UITLEG = {
   content: 'Nieuwe gidsen.',
   weekrapport: 'Elke zondag het overzicht van alle teams.',
   systeem: 'Wat er kapot is of stil bleef.',
+  bouwen: 'Vraag de bouwer om een kleine verbetering aan de werkplek of het systeem.',
 };
 
 const STATUS = { actief: 'Actief', wacht: 'Wacht', slaapt: 'Slaapt', pauze: 'Gepauzeerd' };
@@ -117,7 +118,7 @@ function NuAanDeSlag({ team, ctx }) {
     const t = setTimeout(() => setZeker(false), 6000);
     return () => clearTimeout(t);
   }, [zeker]);
-  if (c.status !== 'actief' || !c.taak) return null;
+  if (c.status !== 'actief' || team.id === 'bouwer' || !(c.taak || viaGithub(ctx.model).snelle_lijn)) return null;
   const nu = new Date();
   const vandaag = team.postvak.filter((p) => p.soort === 'start' && datum(p.datum) && zelfdeDag(datum(p.datum), nu));
   if (vandaag.length) {
@@ -163,9 +164,10 @@ function Kanaal({ team, kanaal, ctx }) {
   const c = team.cfg;
   const lijst = kanaalBerichten(team, kanaal);
   const ref = useRef(null);
+  const leest = ctx.wacht?.[team.id];
   useEffect(() => {
     if (ref.current && kanaal !== 'te-versturen') ref.current.scrollTop = ref.current.scrollHeight;
-  }, [kanaal, lijst.length]);
+  }, [kanaal, lijst.length, Boolean(leest)]);
   const uitleg = (KANAAL_UITLEG[kanaal] || '').replace('{naam}', c.naam);
 
   return html`<main class="kanaal glas">
@@ -179,6 +181,7 @@ function Kanaal({ team, kanaal, ctx }) {
         : lijst.length
           ? lijst.map((b) => html`<${Bericht} team=${team} b=${b} ctx=${ctx} />`)
           : html`<${LeegKanaal} team=${team} kanaal=${kanaal} ctx=${ctx} />`}
+      ${leest ? html`<div class="leest" role="status"><${Avatar} team=${team.id} size=${26} /><span>${c.naam} leest het</span><span class="puntjes" aria-hidden="true"><i></i><i></i><i></i></span></div>` : null}
     </div>
     <${Schrijfvak} team=${team} kanaal=${kanaal} ctx=${ctx} />
   </main>`;
@@ -205,6 +208,7 @@ function Schrijfvak({ team, kanaal, ctx }) {
   const vak = useRef(null);
   const c = team.cfg;
   const v = c.status === 'actief' ? volgendeRun(c.ritme) : null;
+  const snel = snelleLijn(ctx.model, team.id);
   const kan = (tekst.trim() || bestanden.length) && !bezig;
 
   const kies = (e) => {
@@ -250,7 +254,11 @@ function Schrijfvak({ team, kanaal, ctx }) {
         onKeyDown=${toets} aria-label=${`Bericht aan ${c.naam}`}></textarea>
       <button class="knop p" disabled=${!kan} onClick=${stuur}>${bezig ? (bestanden.length ? 'Uploaden…' : '…') : 'Stuur'}</button>
     </div>
-    <div class="schrijfvak-hint">${c.status === 'actief'
+    <div class="schrijfvak-hint">${snel.aan
+      ? (team.id === 'bouwer' ? 'De bouwer pakt het meteen op. Een kleine wijziging staat meestal binnen een kwartier live.' : `${c.naam} antwoordt binnen een paar minuten en doet kleine klussen meteen. Groot werk komt in de volgende run.`)
+      : snel.vol
+        ? `Vandaag gingen er al ${snel.g.per_dag} berichten via de snelle lijn. ${c.naam} leest dit bij de volgende run.`
+        : c.status === 'actief'
       ? (v ? `${c.naam} leest dit bij de volgende run: ${runTijd(v)}. Het is post, geen chat.` : `${c.naam} leest dit bij de volgende run.`)
       : `${c.naam} draait nu niet. Het bericht staat klaar voor de volgende run.`}</div>
   </div>`;
