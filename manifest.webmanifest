@@ -1,0 +1,16 @@
+{
+  "name": "Superblaze",
+  "short_name": "Superblaze",
+  "description": "De werkplek van Tom, voor de teams van Superblaze.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ECEFF5",
+  "theme_color": "#ECEFF5",
+  "lang": "nl",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,0 +1,213 @@
+// De werkplek van Superblaze: het hoofdbestand.
+
+import { h, render } from '../vendor/preact.js';
+import { useState, useEffect, useCallback, useRef } from '../vendor/hooks.js';
+import htm from '../vendor/htm.js';
+import { GitHub } from './github.js';
+import { laadAlles, wisCache } from './model.js';
+import { nieuwId, nuIso } from './util.js';
+import { Home } from './home.js';
+import { Werkplek } from './werkplek.js';
+import { Inloggen, Instellingen } from './instellingen.js';
+
+const html = htm.bind(h);
+const OPSLAG = 'sb:instellingen';
+
+function leesInstellingen() {
+  try { return JSON.parse(localStorage.getItem(OPSLAG)) || null; } catch (e) { return null; }
+}
+
+function bewaarInstellingen(cfg) {
+  try {
+    if (cfg) localStorage.setItem(OPSLAG, JSON.stringify(cfg));
+    else localStorage.removeItem(OPSLAG);
+  } catch (e) { /* niet erg */ }
+}
+
+function leesRoute() {
+  const delen = (location.hash || '#/').replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  if (delen[0] === 't' && delen[1]) {
+    if (delen[2] === 'k') return { pagina: 'team', team: delen[1], kanaal: delen[3] || null };
+    if (delen[2] === 'tab') return { pagina: 'team', team: delen[1], tab: delen[3] || null };
+    if (delen[2] === 'achter') return { pagina: 'team', team: delen[1], achter: delen[3] || 'logboek' };
+    return { pagina: 'team', team: delen[1] };
+  }
+  if (delen[0] === 'instellingen') return { pagina: 'instellingen' };
+  return { pagina: 'home' };
+}
+
+export function ga(pad) {
+  location.hash = pad;
+}
+
+// Schrijven gaat één voor één, anders botsen de commits op GitHub.
+let wachtrij = Promise.resolve();
+function naElkaar(taak) {
+  const volgende = wachtrij.then(taak, taak);
+  wachtrij = volgende.catch(() => {});
+  return volgende;
+}
+
+function App() {
+  const [cfg, setCfg] = useState(leesInstellingen);
+  const [model, setModel] = useState(null);
+  const [laden, setLaden] = useState(false);
+  const [fout, setFout] = useState(null);
+  const [route, setRoute] = useState(leesRoute);
+  const [melding, setMelding] = useState(null);
+  const ghRef = useRef(null);
+
+  ghRef.current = cfg ? new GitHub(cfg) : null;
+
+  useEffect(() => {
+    const op = () => setRoute(leesRoute());
+    window.addEventListener('hashchange', op);
+    return () => window.removeEventListener('hashchange', op);
+  }, []);
+
+  const herlaad = useCallback(async (stil = false) => {
+    const gh = ghRef.current;
+    if (!gh) return;
+    if (!stil) setLaden(true);
+    try {
+      const m = await laadAlles(gh);
+      setModel(m);
+      setFout(null);
+    } catch (e) {
+      setFout(e.message || String(e));
+    } finally {
+      setLaden(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!cfg) return undefined;
+    herlaad();
+    const elke = setInterval(() => { if (document.visibilityState === 'visible') herlaad(true); }, 120000);
+    const zicht = () => { if (document.visibilityState === 'visible') herlaad(true); };
+    document.addEventListener('visibilitychange', zicht);
+    return () => { clearInterval(elke); document.removeEventListener('visibilitychange', zicht); };
+  }, [cfg, herlaad]);
+
+  const toon = useCallback((tekst, soort = 'ok') => {
+    setMelding({ tekst, soort });
+    setTimeout(() => setMelding(null), 3500);
+  }, []);
+
+  // Tom schrijft altijd een nieuw bestand in het postvak van een team.
+  const schrijfPostvak = useCallback((teamId, inhoud, boodschap) => naElkaar(async () => {
+    const gh = ghRef.current;
+    const id = nieuwId(teamId, inhoud.soort);
+    const entry = { id, datum: nuIso(), van: 'tom', ...inhoud };
+    const pad = `teams/${teamId}/postvak/${id}.json`;
+    try {
+      await schrijfMetHerkansing(gh, pad, JSON.stringify(entry, null, 2) + '\n', boodschap);
+    } catch (e) {
+      toon(e.message || 'Opslaan lukte niet.', 'fout');
+      throw e;
+    }
+    setModel((m) => {
+      if (!m || !m.teams[teamId]) return m;
+      const t = m.teams[teamId];
+      return { ...m, teams: { ...m.teams, [teamId]: { ...t, postvak: [...t.postvak, { ...entry, pad }] } } };
+    });
+    toon('Opgeslagen. Het team leest het bij de volgende run.');
+    setTimeout(() => herlaad(true), 4000);
+    return entry;
+  }), [herlaad, toon]);
+
+  // Alleen Tom past bedrijf.json aan, bijvoorbeeld om een team te pauzeren.
+  const wijzigBedrijf = useCallback((pasAan, boodschap) => naElkaar(async () => {
+    const gh = ghRef.current;
+    try {
+      const { sha, tekst } = await gh.bestand('bedrijf.json');
+      const bedrijf = JSON.parse(tekst);
+      pasAan(bedrijf);
+      await gh.schrijf('bedrijf.json', JSON.stringify(bedrijf, null, 2) + '\n', boodschap, sha);
+      toon('Opgeslagen.');
+      await herlaad(true);
+    } catch (e) {
+      toon(e.message || 'Opslaan lukte niet.', 'fout');
+    }
+  }), [herlaad, toon]);
+
+  const verbind = (nieuw) => {
+    bewaarInstellingen(nieuw);
+    setModel(null);
+    setCfg(nieuw);
+    ga('/');
+  };
+
+  const meldAf = () => {
+    bewaarInstellingen(null);
+    wisCache();
+    setModel(null);
+    setCfg(null);
+    ga('/');
+  };
+
+  if (!cfg) return html`<${Achtergrond} /><${Inloggen} onVerbind=${verbind} />`;
+
+  const ctx = { model, gh: ghRef.current, cfg, route, schrijfPostvak, wijzigBedrijf, herlaad, laden, toon };
+
+  let inhoud;
+  if (route.pagina === 'instellingen') inhoud = html`<${Instellingen} ...${ctx} onVerbind=${verbind} onMeldAf=${meldAf} />`;
+  else if (!model) inhoud = html`<${Wachten} fout=${fout} laden=${laden} herlaad=${herlaad} />`;
+  else if (!model.bedrijf) inhoud = html`<${LegeRepo} model=${model} herlaad=${herlaad} />`;
+  else if (route.pagina === 'team' && model.teams[route.team]) inhoud = html`<${Werkplek} ...${ctx} />`;
+  else inhoud = html`<${Home} ...${ctx} />`;
+
+  return html`
+    <${Achtergrond} gloed=${route.pagina === 'team' ? model?.teams[route.team]?.cfg.gloed : null} />
+    ${fout && model ? html`<div class="balk fout" role="alert">${fout} <button class="link" onClick=${() => herlaad()}>Opnieuw</button></div>` : null}
+    ${inhoud}
+    ${melding ? html`<div class=${'toast ' + melding.soort} role="status">${melding.tekst}</div>` : null}
+  `;
+}
+
+async function schrijfMetHerkansing(gh, pad, tekst, boodschap) {
+  try {
+    return await gh.schrijf(pad, tekst, boodschap);
+  } catch (e) {
+    if (e.status === 409 || e.status === 422) {
+      await new Promise((r) => setTimeout(r, 1200));
+      return gh.schrijf(pad, tekst, boodschap);
+    }
+    throw e;
+  }
+}
+
+function Achtergrond({ gloed }) {
+  return html`<div class="achtergrond" aria-hidden="true">
+    <span class="bol b1"></span>
+    <span class="bol b2" style=${gloed ? `background:${gloed}` : ''}></span>
+    <span class="bol b3"></span>
+  </div>`;
+}
+
+function Wachten({ fout, laden, herlaad }) {
+  return html`<main class="midden">
+    <div class="glas kaartje">
+      ${fout
+        ? html`<h1>Dat lukte niet</h1><p>${fout}</p>
+            <div class="knoppen"><button class="knop p" onClick=${() => herlaad()}>Opnieuw</button><a class="knop" href="#/instellingen">Instellingen</a></div>`
+        : html`<h1>Even geduld</h1><p>${laden ? 'De werkplek haalt alles op bij GitHub.' : 'Bijna klaar.'}</p>`}
+    </div>
+  </main>`;
+}
+
+function LegeRepo({ model, herlaad }) {
+  return html`<main class="midden">
+    <div class="glas kaartje">
+      <h1>De repo is nog niet ingericht</h1>
+      <p>${model.fouten[0] || 'bedrijf.json ontbreekt.'} De werkplek leest de teams uit dat bestand.</p>
+      <div class="knoppen"><button class="knop p" onClick=${() => herlaad()}>Opnieuw</button><a class="knop" href="#/instellingen">Instellingen</a></div>
+    </div>
+  </main>`;
+}
+
+render(html`<${App} />`, document.getElementById('app'));
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}

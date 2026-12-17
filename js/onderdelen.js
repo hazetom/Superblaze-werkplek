@@ -1,0 +1,127 @@
+// Onderdelen die op meer plekken terugkomen: berichten, antwoorden, ringen.
+
+import { h } from '../vendor/preact.js';
+import { useState } from '../vendor/hooks.js';
+import htm from '../vendor/htm.js';
+import { Avatar } from './avatars.js';
+import { md, wanneer, volgendeRun, veiligeUrl, runTijd } from './util.js';
+import { antwoordOp, gelezen } from './model.js';
+
+export const html = htm.bind(h);
+
+export function Md({ tekst, klasse = '' }) {
+  return html`<div class=${'md ' + klasse} dangerouslySetInnerHTML=${{ __html: md(tekst) }}></div>`;
+}
+
+export const SOORT_LABEL = {
+  update: 'UPDATE', vraag: 'VRAAG', besluit: 'BESLUIT', concept: 'CONCEPTEN',
+  waarschuwing: 'LET OP', weekrapport: 'WEEKRAPPORT', advies: 'ADVIES',
+};
+
+export function Ring({ pct, kleur, maat = 78, label }) {
+  const r = 32;
+  const omtrek = 2 * Math.PI * r;
+  const p = Math.max(0, Math.min(100, pct || 0));
+  return html`<span class="ring" style=${`width:${maat}px;height:${maat}px`}>
+    <svg viewBox="0 0 80 80" width=${maat} height=${maat} role="img" aria-label=${label || `${Math.round(p)} procent van het doel`}>
+      <circle cx="40" cy="40" r=${r} fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="9" />
+      <circle cx="40" cy="40" r=${r} fill="none" stroke=${kleur} stroke-width="9" stroke-linecap="round"
+        stroke-dasharray=${`${(omtrek * p) / 100} ${omtrek}`} transform="rotate(-90 40 40)" />
+    </svg>
+    <span class="ring-pct">${Math.round(p)}%</span>
+  </span>`;
+}
+
+export function Teller({ n, rood }) {
+  if (!n) return null;
+  return html`<span class=${'teller' + (rood ? ' rood' : '')}>${n}</span>`;
+}
+
+export function leesStatus(team, entry) {
+  const tijd = gelezen(team, entry.id);
+  const naam = team.cfg.naam;
+  if (tijd) return { klaar: true, tekst: `Gelezen door ${naam}, ${wanneer(tijd)}` };
+  if (team.cfg.status === 'actief') {
+    const v = volgendeRun(team.cfg.ritme);
+    return { klaar: false, tekst: v ? `${naam} leest dit bij de volgende run: ${runTijd(v)}` : `${naam} leest dit bij de volgende run` };
+  }
+  return { klaar: false, tekst: `${naam} draait nu niet. Het staat klaar voor de volgende run.` };
+}
+
+export function Bericht({ team, b, ctx, toonTeam = false }) {
+  if (b.van === 'tom') return html`<${TomBericht} team=${team} b=${b} />`;
+  const antwoord = antwoordOp(team, b.id);
+  const label = SOORT_LABEL[b.soort] || String(b.soort || '').toUpperCase();
+  const run = veiligeUrl(b.run);
+  return html`<article class=${'bericht soort-' + b.soort}>
+    <${Avatar} team=${team.id} size=${34} />
+    <div class="bericht-lijf">
+      <div class="bericht-kop">
+        <span class="wie">${team.cfg.naam}</span>
+        ${toonTeam ? html`<span class="kanaal-tag">#${b.kanaal}</span>` : null}
+        <span class="tijd">${wanneer(b.datum)}</span>
+        <span class=${'label l-' + b.soort}>${label}</span>
+      </div>
+      ${b.titel ? html`<div class="bericht-titel">${b.titel}</div>` : null}
+      ${b.tekst ? html`<${Md} tekst=${b.tekst} />` : null}
+      ${b.soort === 'besluit' && b.als_je_niets_doet ? html`<div class="niets">Als je niets doet: ${b.als_je_niets_doet}</div>` : null}
+      ${Array.isArray(b.bijlagen) && b.bijlagen.length ? html`<div class="bijlagen">${b.bijlagen.map((p) => html`<a href=${ctx.gh.bekijkUrl(p)} target="_blank" rel="noopener noreferrer">${p.split('/').pop()}</a>`)}</div>` : null}
+      ${(b.soort === 'besluit' || b.soort === 'vraag') && b.wacht_op_tom !== false
+        ? (antwoord ? html`<${Antwoord} team=${team} b=${b} a=${antwoord} />` : html`<${AntwoordForm} team=${team} b=${b} ctx=${ctx} />`)
+        : null}
+      ${run ? html`<a class="run-link" href=${run} target="_blank" rel="noopener noreferrer">Bekijk de run</a>` : null}
+    </div>
+  </article>`;
+}
+
+function TomBericht({ team, b }) {
+  const s = leesStatus(team, b);
+  return html`<article class="bericht van-tom">
+    <${Avatar} team="tom" size=${34} />
+    <div class="bericht-lijf">
+      <div class="bericht-kop"><span class="wie">Jij</span><span class="tijd">${wanneer(b.datum)}</span></div>
+      <${Md} tekst=${b.tekst} />
+      <div class=${'leesstatus' + (s.klaar ? ' klaar' : '')}>${s.tekst}</div>
+    </div>
+  </article>`;
+}
+
+function Antwoord({ team, b, a }) {
+  const s = leesStatus(team, a);
+  const keuze = (b.opties || []).find((o) => o.id === a.keuze);
+  return html`<div class="antwoord">
+    <div class="antwoord-kop">Jouw antwoord, ${wanneer(a.datum)}</div>
+    ${keuze ? html`<div class="keuze">Je koos: <b>${keuze.label}</b></div>` : null}
+    ${a.tekst ? html`<${Md} tekst=${a.tekst} />` : null}
+    <div class=${'leesstatus' + (s.klaar ? ' klaar' : '')}>${s.tekst}</div>
+  </div>`;
+}
+
+function AntwoordForm({ team, b, ctx }) {
+  const opties = Array.isArray(b.opties) ? b.opties : [];
+  const [keuze, setKeuze] = useState(null);
+  const [tekst, setTekst] = useState('');
+  const [bezig, setBezig] = useState(false);
+  const kan = (opties.length ? keuze : tekst.trim()) && !bezig;
+  const stuur = async () => {
+    if (!kan) return;
+    setBezig(true);
+    try {
+      await ctx.schrijfPostvak(team.id, { soort: 'antwoord', op: b.id, keuze: keuze || undefined, tekst: tekst.trim() || undefined },
+        `Tom antwoordt ${team.cfg.naam}: ${b.titel || b.id}`);
+    } catch (e) {
+      setBezig(false);
+    }
+  };
+  return html`<div class="antwoord-form">
+    ${opties.length ? html`<div class="opties" role="group" aria-label="Kies een optie">
+      ${opties.map((o) => html`<button type="button" class=${'knop' + (keuze === o.id ? ' p' : '')} aria-pressed=${keuze === o.id} onClick=${() => setKeuze(o.id)}>${o.label}</button>`)}
+    </div>` : null}
+    <textarea rows="2" placeholder=${opties.length ? 'Toelichting, mag leeg' : 'Je antwoord'} value=${tekst} onInput=${(e) => setTekst(e.target.value)}></textarea>
+    <div class="knoppen"><button type="button" class="knop p" disabled=${!kan} onClick=${stuur}>${bezig ? 'Bezig...' : opties.length ? 'Verstuur je keuze' : 'Verstuur antwoord'}</button></div>
+  </div>`;
+}
+
+export function Leeg({ titel, tekst }) {
+  return html`<div class="leeg"><div class="leeg-titel">${titel}</div>${tekst ? html`<p>${tekst}</p>` : null}</div>`;
+}

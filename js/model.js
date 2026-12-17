@@ -1,0 +1,214 @@
+// Leest de datarepo in en maakt er één overzicht van.
+// GitHub is de enige bron. De app onthoudt alleen bestanden die al eens zijn opgehaald.
+
+import { parseJSON, parseFrontmatter, parseCSV, datum, beginVanWeek } from './util.js';
+
+const CACHE = 'sb:blob:';
+
+const RELEVANT = [
+  /^bedrijf\.json$/,
+  /^teams\/[a-z0-9-]+\/(stand\.md|logboek\.md|besluiten\.md|cijfers\.json|verwerkt\.json|contacten\.csv)$/,
+  /^teams\/[a-z0-9-]+\/(berichten|postvak)\/[^/]+\.json$/,
+  /^teams\/[a-z0-9-]+\/te-versturen\/[^/]+\.md$/,
+];
+
+export const SOORTEN = ['update', 'vraag', 'besluit', 'concept', 'waarschuwing', 'weekrapport', 'advies'];
+export const CONCEPT_KLAAR = 'klaar';
+export const CONCEPT_EIND = ['verstuurd', 'aangepast verstuurd', 'niet versturen', 'beantwoord', 'afgerond'];
+
+function uitCache(sha) {
+  try { return localStorage.getItem(CACHE + sha); } catch (e) { return null; }
+}
+
+function naarCache(sha, tekst) {
+  try { localStorage.setItem(CACHE + sha, tekst); } catch (e) { /* vol: dan niet bewaren */ }
+}
+
+function ruimCacheOp(houden) {
+  try {
+    const weg = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(CACHE) && !houden.has(k.slice(CACHE.length))) weg.push(k);
+    }
+    weg.forEach((k) => localStorage.removeItem(k));
+  } catch (e) { /* niet erg */ }
+}
+
+export function wisCache() {
+  ruimCacheOp(new Set());
+}
+
+async function metMaximaal(lijst, n, fn) {
+  let i = 0;
+  const werkers = Array.from({ length: Math.min(n, lijst.length) }, async () => {
+    while (i < lijst.length) {
+      const item = lijst[i++];
+      await fn(item);
+    }
+  });
+  await Promise.all(werkers);
+}
+
+export async function laadAlles(gh) {
+  const boom = await gh.tree();
+  const nodig = boom.filter((b) => RELEVANT.some((r) => r.test(b.path)));
+  const teksten = {};
+  const shas = {};
+  await metMaximaal(nodig, 8, async (b) => {
+    let t = uitCache(b.sha);
+    if (t === null) {
+      t = await gh.blobText(b.sha);
+      naarCache(b.sha, t);
+    }
+    teksten[b.path] = t;
+    shas[b.path] = b.sha;
+  });
+  ruimCacheOp(new Set(nodig.map((b) => b.sha)));
+  return bouwModel(teksten, shas);
+}
+
+export function bouwModel(teksten, shas = {}) {
+  const fouten = [];
+  const bedrijf = parseJSON(teksten['bedrijf.json'] ?? '');
+  if (!bedrijf || !Array.isArray(bedrijf.teams)) {
+    return { bedrijf: null, teams: {}, volgorde: [], fouten: ['bedrijf.json ontbreekt of klopt niet.'], teksten, shas };
+  }
+  const teams = {};
+  for (const cfg of bedrijf.teams) {
+    teams[cfg.id] = {
+      id: cfg.id, cfg, stand: '', logboek: '', besluiten: '', cijfers: null, verwerkt: {},
+      berichten: [], postvak: [], concepten: [], contacten: [], fouten: [],
+    };
+  }
+
+  for (const [pad, tekst] of Object.entries(teksten)) {
+    const m = pad.match(/^teams\/([a-z0-9-]+)\/(.+)$/);
+    if (!m) continue;
+    const team = teams[m[1]];
+    if (!team) continue;
+    const rest = m[2];
+    if (rest === 'stand.md') team.stand = tekst;
+    else if (rest === 'logboek.md') team.logboek = tekst;
+    else if (rest === 'besluiten.md') team.besluiten = tekst;
+    else if (rest === 'cijfers.json') team.cijfers = parseJSON(tekst) ?? null;
+    else if (rest === 'verwerkt.json') team.verwerkt = (parseJSON(tekst) || {}).postvak || {};
+    else if (rest === 'contacten.csv') team.contacten = parseCSV(tekst);
+    else if (rest.startsWith('berichten/')) {
+      const b = parseJSON(tekst);
+      const fout = controleerBericht(b);
+      if (fout) team.fouten.push(`${pad}: ${fout}`);
+      else team.berichten.push({ ...b, pad });
+    } else if (rest.startsWith('postvak/')) {
+      const p = parseJSON(tekst);
+      if (!p || !p.id || !p.soort) team.fouten.push(`${pad}: geen geldig bericht van Tom`);
+      else team.postvak.push({ ...p, pad });
+    } else if (rest.startsWith('te-versturen/')) {
+      const { meta, body } = parseFrontmatter(tekst);
+      const id = meta.id || rest.slice('te-versturen/'.length).replace(/\.md$/, '');
+      team.concepten.push({ ...meta, id, tekst: body, pad, status: (meta.status || 'klaar').toLowerCase() });
+    }
+  }
+
+  const opDatum = (a, b) => (datum(a.datum) || 0) - (datum(b.datum) || 0);
+  for (const t of Object.values(teams)) {
+    t.berichten.sort(opDatum);
+    t.postvak.sort(opDatum);
+    t.concepten.sort((a, b) => String(b.id).localeCompare(String(a.id)));
+    fouten.push(...t.fouten);
+  }
+
+  return { bedrijf, teams, volgorde: bedrijf.teams.map((c) => c.id), fouten, teksten, shas };
+}
+
+function controleerBericht(b) {
+  if (!b || typeof b !== 'object') return 'geen geldige json';
+  if (!b.id) return 'id ontbreekt';
+  if (!b.kanaal) return 'kanaal ontbreekt';
+  if (!b.soort) return 'soort ontbreekt';
+  if (!datum(b.datum)) return 'datum ontbreekt of klopt niet';
+  if (!b.titel && !b.tekst) return 'titel en tekst ontbreken';
+  if (b.soort === 'besluit' && !b.als_je_niets_doet) return 'besluit zonder "als_je_niets_doet"';
+  return null;
+}
+
+// ---------- afgeleide gegevens ----------
+
+export function antwoordOp(team, berichtId) {
+  const lijst = team.postvak.filter((p) => p.soort === 'antwoord' && p.op === berichtId);
+  return lijst[lijst.length - 1] || null;
+}
+
+export function conceptStatus(team, concept) {
+  const lijst = team.postvak.filter((p) => p.soort === 'concept-status' && p.op === concept.pad);
+  const laatste = lijst[lijst.length - 1];
+  if (laatste && !['beantwoord', 'afgerond'].includes(concept.status)) {
+    return { status: laatste.status, door: 'tom', datum: laatste.datum, tekst: laatste.tekst, entry: laatste };
+  }
+  return { status: concept.status, door: 'team' };
+}
+
+export function reactiesOp(team, concept) {
+  return team.postvak.filter((p) => p.soort === 'reactie' && p.op === concept.pad);
+}
+
+export function wachtOpTom(b) {
+  return (b.soort === 'besluit' || b.soort === 'vraag') && b.wacht_op_tom !== false;
+}
+
+export function openItems(team) {
+  const vragen = team.berichten.filter((b) => wachtOpTom(b) && !antwoordOp(team, b.id));
+  const concepten = team.concepten.filter((c) => conceptStatus(team, c).status === CONCEPT_KLAAR);
+  return { vragen, concepten, totaal: vragen.length + concepten.length };
+}
+
+export function openPerKanaal(team, kanaal) {
+  const { vragen, concepten } = openItems(team);
+  let n = vragen.filter((b) => b.kanaal === kanaal).length;
+  if (kanaal === 'te-versturen') n += concepten.length;
+  return n;
+}
+
+export function gelezen(team, postvakId) {
+  return team.verwerkt?.[postvakId] || null;
+}
+
+// Logboekregels: "- 2026-12-28 23:41 | samenvatting | link"
+export function logRegels(team) {
+  const regels = [];
+  for (const r of String(team.logboek || '').split(/\r?\n/)) {
+    const m = r.match(/^\s*[-*]\s*(\d{4}-\d{2}-\d{2})[ T](\d{1,2}:\d{2})\s*\|\s*(.*?)\s*(?:\|\s*(\S+)\s*)?$/);
+    if (!m) continue;
+    regels.push({ datum: new Date(`${m[1]}T${m[2].padStart(5, '0')}:00`), tekst: m[3], link: m[4] || null });
+  }
+  return regels.sort((a, b) => b.datum - a.datum);
+}
+
+export function runsDezeWeek(team, nu = new Date()) {
+  const begin = beginVanWeek(nu);
+  return logRegels(team).filter((r) => r.datum >= begin && r.datum <= nu).length;
+}
+
+export function laatsteRun(team) {
+  return logRegels(team)[0] || null;
+}
+
+export function weekrapport(model) {
+  const max = model.teams.max;
+  if (!max) return null;
+  const lijst = max.berichten.filter((b) => b.soort === 'weekrapport');
+  return lijst[lijst.length - 1] || null;
+}
+
+export function verbruik(model) {
+  const max = model.teams.max;
+  if (!max) return null;
+  const lijst = max.postvak.filter((p) => p.soort === 'verbruik' && typeof p.procent === 'number');
+  return lijst[lijst.length - 1] || null;
+}
+
+export function kanaalBerichten(team, kanaal) {
+  const vanTeam = team.berichten.filter((b) => b.kanaal === kanaal).map((b) => ({ ...b, van: 'team' }));
+  const vanTom = team.postvak.filter((p) => p.soort === 'bericht' && p.kanaal === kanaal).map((p) => ({ ...p, van: 'tom' }));
+  return [...vanTeam, ...vanTom].sort((a, b) => (datum(a.datum) || 0) - (datum(b.datum) || 0));
+}
