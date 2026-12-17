@@ -48,6 +48,7 @@ function Concept({ team, c, s, ctx }) {
   const mailto = isMail && c.adres
     ? `mailto:${encodeURIComponent(c.adres).replace(/%40/g, '@')}?subject=${encodeURIComponent(c.onderwerp || '')}&body=${encodeURIComponent(c.tekst || '')}`
     : null;
+  const gmail = gmailLink(c);
 
   const kopie = async () => {
     const ok = await kopieer(c.tekst || '');
@@ -107,7 +108,8 @@ function Concept({ team, c, s, ctx }) {
     ${bron ? html`<div class="concept-bron">Adres gevonden op: <a href=${bron} target="_blank" rel="noopener noreferrer">${bron.replace(/^https?:\/\//, '').slice(0, 60)}</a></div>` : null}
 
     ${status === CONCEPT_KLAAR && !form ? html`<div class="knoppen">
-      ${mailto ? html`<a class="knop p" href=${mailto}>Open in je mail</a>` : null}
+      ${gmail ? html`<a class="knop p" href=${gmail} target="_blank" rel="noopener noreferrer" title=${`Het concept staat klaar in ${c.gmail_account}`}>Open in Gmail</a>` : null}
+      ${mailto ? html`<a class=${'knop' + (gmail ? '' : ' p')} href=${mailto}>Open in je mail</a>` : null}
       ${!isMail ? html`<button type="button" class="knop p" onClick=${openDm}>${adresUrl ? (kanaal === 'contactformulier' ? 'Kopieer en open formulier' : 'Kopieer en open profiel') : 'Kopieer tekst'}</button>` : null}
       ${isMail ? html`<button type="button" class="knop" onClick=${kopie}>${gekopieerd ? 'Gekopieerd' : 'Kopieer tekst'}</button>` : null}
       <button type="button" class="knop" disabled=${bezig} onClick=${() => zet('verstuurd')}>Verstuurd</button>
@@ -133,6 +135,15 @@ function Concept({ team, c, s, ctx }) {
       </div>
     </div>` : null}
   </div>`;
+}
+
+// Het team zette het concept ook klaar in Gmail. De link opent dat concept, of anders de map Concepten.
+function gmailLink(c) {
+  const account = String(c.gmail_account || '').trim();
+  if (!/^[^@\s/?#&]+@[^@\s/?#&]+\.[a-z]{2,}$/i.test(account)) return null;
+  const id = String(c.gmail_concept || '').trim();
+  const naar = /^[A-Za-z0-9_-]{6,64}$/.test(id) ? `#drafts?compose=${id}` : '#drafts';
+  return `https://mail.google.com/mail/?authuser=${encodeURIComponent(account)}${naar}`;
 }
 
 function statusTekst(s) {
