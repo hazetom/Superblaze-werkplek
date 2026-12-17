@@ -256,6 +256,8 @@ function Schrijfvak({ team, kanaal, ctx }) {
     </div>
     <div class="schrijfvak-hint">${snel.aan
       ? (team.id === 'bouwer' ? 'De bouwer pakt het meteen op. Een kleine wijziging staat meestal binnen een kwartier live.' : `${c.naam} antwoordt binnen een paar minuten en doet kleine klussen meteen. Groot werk komt in de volgende run.`)
+      : team.id === 'bouwer'
+        ? 'De bouwer pakt dit op zodra de snelle lijn aan staat, onder Instellingen.'
       : snel.vol
         ? `Vandaag gingen er al ${snel.g.per_dag} berichten via de snelle lijn. ${c.naam} leest dit bij de volgende run.`
         : c.status === 'actief'
