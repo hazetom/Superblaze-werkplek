@@ -35,6 +35,34 @@ export function textToB64(tekst) {
   return btoa(bin);
 }
 
+export function bytesToB64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+// Een bestandsnaam die overal veilig is: letters, cijfers, punt, streep en liggend streepje.
+export function veiligeBestandsnaam(naam) {
+  const s = String(naam || '')
+    .normalize('NFKD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^A-Za-z0-9._-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^[-.]+|-+$/g, '');
+  const punt = s.lastIndexOf('.');
+  const ext = punt > 0 ? s.slice(punt).slice(0, 12) : '';
+  const basis = (punt > 0 ? s.slice(0, punt) : s).slice(0, 80) || 'bestand';
+  return basis + ext;
+}
+
+export const MAX_BIJLAGE = 5 * 1024 * 1024;
+
+export function grootte(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} kB`;
+  return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
+}
+
 export function parseJSON(tekst) {
   try { return JSON.parse(tekst); } catch (e) { return undefined; }
 }

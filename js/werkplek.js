@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from '../vendor/hooks.js';
 import { html, Bericht, Md, Teller, Leeg } from './onderdelen.js';
 import { Avatar } from './avatars.js';
 import { openItems, openPerKanaal, kanaalBerichten, logRegels } from './model.js';
-import { wanneer, volgendeRun, ritmeTekst, veiligeUrl, runTijd } from './util.js';
+import { wanneer, volgendeRun, ritmeTekst, veiligeUrl, runTijd, MAX_BIJLAGE, grootte } from './util.js';
 import { Concepten } from './concepten.js';
 import { Tab, TAB_NAAM } from './tabs.js';
 
@@ -163,16 +163,35 @@ function LeegKanaal({ team, kanaal, ctx }) {
 
 function Schrijfvak({ team, kanaal, ctx }) {
   const [tekst, setTekst] = useState('');
+  const [bestanden, setBestanden] = useState([]);
   const [bezig, setBezig] = useState(false);
+  const kiezer = useRef(null);
+  const vak = useRef(null);
   const c = team.cfg;
   const v = c.status === 'actief' ? volgendeRun(c.ritme) : null;
+  const kan = (tekst.trim() || bestanden.length) && !bezig;
+
+  const kies = (e) => {
+    const nieuw = Array.from(e.target.files || []);
+    e.target.value = '';
+    const teGroot = nieuw.filter((f) => f.size > MAX_BIJLAGE);
+    if (teGroot.length) ctx.toon(`${teGroot.map((f) => f.name).join(', ')} is groter dan 5 MB en gaat niet mee.`, 'fout');
+    const ok = nieuw.filter((f) => f.size <= MAX_BIJLAGE && f.size > 0);
+    setBestanden((oud) => [...oud, ...ok.filter((f) => !oud.some((o) => o.name === f.name && o.size === f.size))].slice(0, 10));
+  };
+
   const stuur = async () => {
+    if (!kan) return;
     const t = tekst.trim();
-    if (!t || bezig) return;
     setBezig(true);
     try {
-      await ctx.schrijfPostvak(team.id, { soort: 'bericht', kanaal, tekst: t }, `Tom aan ${c.naam} in #${kanaal}`);
+      const inhoud = { soort: 'bericht', kanaal, tekst: t || (bestanden.length === 1 ? 'Bijlage meegestuurd.' : 'Bijlagen meegestuurd.') };
+      await ctx.schrijfPostvak(team.id, inhoud, `Tom aan ${c.naam} in #${kanaal}`, bestanden);
       setTekst('');
+      setBestanden([]);
+      if (vak.current) vak.current.style.height = '';
+    } catch (e) {
+      /* de melding staat al op het scherm */
     } finally {
       setBezig(false);
     }
@@ -181,10 +200,20 @@ function Schrijfvak({ team, kanaal, ctx }) {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) stuur();
   };
   return html`<div class="schrijfvak">
-    <textarea rows="1" placeholder=${`Bericht aan ${c.naam} in #${kanaal}`} value=${tekst}
-      onInput=${(e) => { setTekst(e.target.value); e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 200) + 'px'; }}
-      onKeyDown=${toets} aria-label=${`Bericht aan ${c.naam}`}></textarea>
-    <button class="knop p" disabled=${!tekst.trim() || bezig} onClick=${stuur}>${bezig ? '…' : 'Stuur'}</button>
+    ${bestanden.length ? html`<div class="bijlage-lijst">${bestanden.map((f, i) => html`
+      <span class="bijlage-chip">${f.name} <span class="zb-klein">${grootte(f.size)}</span>
+        <button type="button" class="chip-weg" aria-label=${`${f.name} weghalen`} disabled=${bezig} onClick=${() => setBestanden(bestanden.filter((_, j) => j !== i))}>×</button>
+      </span>`)}</div>` : null}
+    <div class="schrijfvak-rij">
+      <button type="button" class="knop rond-knop" title="Bestand meesturen, tot 5 MB" aria-label="Bestand meesturen" disabled=${bezig} onClick=${() => kiezer.current?.click()}>
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M16.5 6.5 8.4 14.6a2 2 0 0 0 2.8 2.8l8.1-8.1a4 4 0 0 0-5.7-5.7L5.5 11.7a6 6 0 0 0 8.5 8.5l6.4-6.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <input ref=${kiezer} type="file" multiple hidden onChange=${kies} />
+      <textarea ref=${vak} rows="1" placeholder=${`Bericht aan ${c.naam} in #${kanaal}`} value=${tekst}
+        onInput=${(e) => { setTekst(e.target.value); e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 200) + 'px'; }}
+        onKeyDown=${toets} aria-label=${`Bericht aan ${c.naam}`}></textarea>
+      <button class="knop p" disabled=${!kan} onClick=${stuur}>${bezig ? (bestanden.length ? 'Uploaden…' : '…') : 'Stuur'}</button>
+    </div>
     <div class="schrijfvak-hint">${c.status === 'actief'
       ? (v ? `${c.naam} leest dit bij de volgende run: ${runTijd(v)}. Het is post, geen chat.` : `${c.naam} leest dit bij de volgende run.`)
       : `${c.naam} draait nu niet. Het bericht staat klaar voor de volgende run.`}</div>

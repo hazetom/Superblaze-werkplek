@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback, useRef } from '../vendor/hooks.js';
 import htm from '../vendor/htm.js';
 import { GitHub } from './github.js';
 import { laadAlles, wisCache } from './model.js';
-import { nieuwId, nuIso } from './util.js';
+import { nieuwId, nuIso, bytesToB64, veiligeBestandsnaam, MAX_BIJLAGE } from './util.js';
 import { Home } from './home.js';
 import { Werkplek } from './werkplek.js';
 import { Inloggen, Instellingen } from './instellingen.js';
@@ -95,12 +95,28 @@ function App() {
   }, []);
 
   // Tom schrijft altijd een nieuw bestand in het postvak van een team.
-  const schrijfPostvak = useCallback((teamId, inhoud, boodschap) => naElkaar(async () => {
+  // Bijlagen komen eerst in postvak/bijlagen/, daarna het bericht met de paden erin.
+  const schrijfPostvak = useCallback((teamId, inhoud, boodschap, bestanden = []) => naElkaar(async () => {
     const gh = ghRef.current;
     const id = nieuwId(teamId, inhoud.soort);
     const entry = { id, datum: nuIso(), van: 'tom', ...inhoud };
     const pad = `teams/${teamId}/postvak/${id}.json`;
     try {
+      if (bestanden.length) {
+        const paden = [];
+        const gebruikt = new Set();
+        for (const f of bestanden) {
+          if (f.size > MAX_BIJLAGE) throw new Error(`${f.name} is groter dan 5 MB.`);
+          let naam = veiligeBestandsnaam(f.name);
+          while (gebruikt.has(naam)) naam = '1-' + naam;
+          gebruikt.add(naam);
+          const bijlagePad = `teams/${teamId}/postvak/bijlagen/${id}-${naam}`;
+          const b64 = bytesToB64(await f.arrayBuffer());
+          await schrijfMetHerkansing(gh, bijlagePad, b64, `${boodschap}: bijlage ${naam}`, true);
+          paden.push(bijlagePad);
+        }
+        entry.bijlagen = paden;
+      }
       await schrijfMetHerkansing(gh, pad, JSON.stringify(entry, null, 2) + '\n', boodschap);
     } catch (e) {
       toon(e.message || 'Opslaan lukte niet.', 'fout');
@@ -165,13 +181,14 @@ function App() {
   `;
 }
 
-async function schrijfMetHerkansing(gh, pad, tekst, boodschap) {
+async function schrijfMetHerkansing(gh, pad, inhoud, boodschap, isB64 = false) {
+  const schrijf = () => (isB64 ? gh.schrijfB64(pad, inhoud, boodschap) : gh.schrijf(pad, inhoud, boodschap));
   try {
-    return await gh.schrijf(pad, tekst, boodschap);
+    return await schrijf();
   } catch (e) {
     if (e.status === 409 || e.status === 422) {
       await new Promise((r) => setTimeout(r, 1200));
-      return gh.schrijf(pad, tekst, boodschap);
+      return schrijf();
     }
     throw e;
   }

@@ -6,7 +6,7 @@ import { Avatar } from './avatars.js';
 import { GitHub } from './github.js';
 import { wisCache } from './model.js';
 
-const STANDAARD = { owner: 'hazetom', repo: 'superblaze', branch: 'main' };
+const STANDAARD = { owner: 'hazetom', repo: 'Superblaze', branch: 'main' };
 const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new';
 
 export function Inloggen({ onVerbind }) {
@@ -45,7 +45,7 @@ export function Inloggen({ onVerbind }) {
         <ol>
           <li>Open <a href=${TOKEN_URL} target="_blank" rel="noopener noreferrer">een nieuwe fine-grained token op GitHub</a>.</li>
           <li>Naam: <b>Superblaze werkplek</b>. Kies een einddatum, bijvoorbeeld over een jaar.</li>
-          <li>Bij <b>Repository access</b>: <b>Only select repositories</b>, en dan alleen <b>superblaze</b>.</li>
+          <li>Bij <b>Repository access</b>: <b>Only select repositories</b>, en dan alleen <b>Superblaze</b>.</li>
           <li>Bij <b>Permissions</b>, onder Repository: <b>Contents</b> op <b>Read and write</b>. Metadata staat vanzelf op Read.</li>
           <li>Klik op <b>Generate token</b> en kopieer hem. Je ziet hem maar één keer.</li>
         </ol>

@@ -75,7 +75,12 @@ export class GitHub {
 
   // Schrijft één bestand. Zonder sha maakt het een nieuw bestand.
   async schrijf(pad, tekst, boodschap, sha) {
-    const body = { message: boodschap, content: textToB64(tekst), branch: this.branch };
+    return this.schrijfB64(pad, textToB64(tekst), boodschap, sha);
+  }
+
+  // Schrijft een bestand waarvan de inhoud al base64 is, zoals een bijlage.
+  async schrijfB64(pad, b64, boodschap, sha) {
+    const body = { message: boodschap, content: b64, branch: this.branch };
     if (sha) body.sha = sha;
     return this.req(`${this.base}/contents/${encodePad(pad)}`, { method: 'PUT', body: JSON.stringify(body) });
   }

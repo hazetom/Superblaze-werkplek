@@ -49,7 +49,7 @@ export function leesStatus(team, entry) {
 }
 
 export function Bericht({ team, b, ctx, toonTeam = false }) {
-  if (b.van === 'tom') return html`<${TomBericht} team=${team} b=${b} />`;
+  if (b.van === 'tom') return html`<${TomBericht} team=${team} b=${b} ctx=${ctx} />`;
   const antwoord = antwoordOp(team, b.id);
   const label = SOORT_LABEL[b.soort] || String(b.soort || '').toUpperCase();
   const run = veiligeUrl(b.run);
@@ -65,7 +65,7 @@ export function Bericht({ team, b, ctx, toonTeam = false }) {
       ${b.titel ? html`<div class="bericht-titel">${b.titel}</div>` : null}
       ${b.tekst ? html`<${Md} tekst=${b.tekst} />` : null}
       ${b.soort === 'besluit' && b.als_je_niets_doet ? html`<div class="niets">Als je niets doet: ${b.als_je_niets_doet}</div>` : null}
-      ${Array.isArray(b.bijlagen) && b.bijlagen.length ? html`<div class="bijlagen">${b.bijlagen.map((p) => html`<a href=${ctx.gh.bekijkUrl(p)} target="_blank" rel="noopener noreferrer">${p.split('/').pop()}</a>`)}</div>` : null}
+      <${Bijlagen} lijst=${b.bijlagen} ctx=${ctx} />
       ${(b.soort === 'besluit' || b.soort === 'vraag') && b.wacht_op_tom !== false
         ? (antwoord ? html`<${Antwoord} team=${team} b=${b} a=${antwoord} />` : html`<${AntwoordForm} team=${team} b=${b} ctx=${ctx} />`)
         : null}
@@ -74,13 +74,23 @@ export function Bericht({ team, b, ctx, toonTeam = false }) {
   </article>`;
 }
 
-function TomBericht({ team, b }) {
+// Een bijlage als link naar het bestand op GitHub, met de naam zonder het id van het bericht ervoor.
+export function Bijlagen({ lijst, ctx }) {
+  if (!Array.isArray(lijst) || !lijst.length || !ctx?.gh) return null;
+  return html`<div class="bijlagen">${lijst.map((p) => {
+    const naam = String(p).split('/').pop().replace(/^\d{4}-\d{2}-\d{2}T\d{4,6}-tom-[a-z-]+?-[a-z0-9]{4}-/, '');
+    return html`<a href=${ctx.gh.bekijkUrl(p)} target="_blank" rel="noopener noreferrer" title=${p}>📎 ${naam}</a>`;
+  })}</div>`;
+}
+
+function TomBericht({ team, b, ctx }) {
   const s = leesStatus(team, b);
   return html`<article class="bericht van-tom">
     <${Avatar} team="tom" size=${34} />
     <div class="bericht-lijf">
       <div class="bericht-kop"><span class="wie">Jij</span><span class="tijd">${wanneer(b.datum)}</span></div>
       <${Md} tekst=${b.tekst} />
+      <${Bijlagen} lijst=${b.bijlagen} ctx=${ctx} />
       <div class=${'leesstatus' + (s.klaar ? ' klaar' : '')}>${s.tekst}</div>
     </div>
   </article>`;
