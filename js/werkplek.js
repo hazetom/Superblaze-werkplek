@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from '../vendor/hooks.js';
 import { html, Bericht, Md, Teller, Leeg } from './onderdelen.js';
 import { Avatar } from './avatars.js';
 import { openItems, openPerKanaal, kanaalBerichten, logRegels } from './model.js';
-import { wanneer, volgendeRun, ritmeTekst, veiligeUrl, runTijd, MAX_BIJLAGE, grootte } from './util.js';
+import { wanneer, volgendeRun, ritmeTekst, veiligeUrl, runTijd, MAX_BIJLAGE, grootte, zelfdeDag, datum } from './util.js';
 import { Concepten } from './concepten.js';
 import { Tab, TAB_NAAM } from './tabs.js';
 
@@ -38,7 +38,7 @@ export function Werkplek(ctx) {
 
   return html`<div class=${'werkplek' + (toonLijst ? ' toon-lijst' : '')}>
     <${Rail} model=${model} actief=${team.id} />
-    <${Zijbalk} team=${team} kanalen=${kanalen} actief=${kanaal} route=${route} model=${model} />
+    <${Zijbalk} team=${team} kanalen=${kanalen} actief=${kanaal} route=${route} model=${model} ctx=${ctx} />
     <section class="werk">
       <${Bovenbalk} team=${team} tabs=${tabs} route=${route} />
       <div class="werk-midden">
@@ -69,7 +69,7 @@ function Rail({ model, actief }) {
   </nav>`;
 }
 
-function Zijbalk({ team, kanalen, actief, route, model }) {
+function Zijbalk({ team, kanalen, actief, route, model, ctx }) {
   const c = team.cfg;
   const v = c.status === 'actief' ? volgendeRun(c.ritme) : null;
   const athena = model.teams.athena;
@@ -102,8 +102,44 @@ function Zijbalk({ team, kanalen, actief, route, model }) {
       <div class="zb-status-kop"><span class=${'stip ' + c.status}></span>${STATUS[c.status] || c.status}${c.model ? html`<span class="zb-klein">${c.model}</span>` : null}</div>
       <div class="zb-status-tekst">${c.status === 'actief' ? (v ? `Volgende run ${runTijd(v)}` : 'Geen vaste run') : (c.statustekst || '')}</div>
       <div class="zb-status-tekst">Ritme: ${ritmeTekst(c.ritme)}</div>
+      <${NuAanDeSlag} team=${team} ctx=${ctx} />
     </div>
   </aside>`;
+}
+
+// Eén extra run per dag. De werkplek zet een verzoek in het postvak, een GitHub Action start de taak.
+function NuAanDeSlag({ team, ctx }) {
+  const c = team.cfg;
+  const [zeker, setZeker] = useState(false);
+  const [bezig, setBezig] = useState(false);
+  useEffect(() => {
+    if (!zeker) return undefined;
+    const t = setTimeout(() => setZeker(false), 6000);
+    return () => clearTimeout(t);
+  }, [zeker]);
+  if (c.status !== 'actief' || !c.taak) return null;
+  const nu = new Date();
+  const vandaag = team.postvak.filter((p) => p.soort === 'start' && datum(p.datum) && zelfdeDag(datum(p.datum), nu));
+  if (vandaag.length) {
+    return html`<div class="nu-start-klaar">Extra run gevraagd ${wanneer(vandaag[0].datum)}. Morgen kan het weer.</div>`;
+  }
+  const druk = async () => {
+    if (!zeker) { setZeker(true); return; }
+    setBezig(true);
+    try {
+      await ctx.schrijfPostvak(team.id, { soort: 'start', tekst: 'Tom vroeg om een extra run.' },
+        `Tom vraagt ${c.naam} om nu aan de slag te gaan`, [], `Gevraagd. ${c.naam} start binnen een paar minuten.`);
+    } catch (e) {
+      /* de melding staat al op het scherm */
+    } finally {
+      setBezig(false);
+      setZeker(false);
+    }
+  };
+  return html`<div class="nu-start">
+    <button type="button" class=${'knop' + (zeker ? ' p' : '')} disabled=${bezig} onClick=${druk}>${bezig ? 'Bezig…' : zeker ? 'Zeker? Druk nog een keer' : 'Nu aan de slag'}</button>
+    <div class="zb-klein">Een extra run, hooguit één per dag.</div>
+  </div>`;
 }
 
 function Bovenbalk({ team, tabs, route }) {

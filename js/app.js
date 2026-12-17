@@ -96,7 +96,7 @@ function App() {
 
   // Tom schrijft altijd een nieuw bestand in het postvak van een team.
   // Bijlagen komen eerst in postvak/bijlagen/, daarna het bericht met de paden erin.
-  const schrijfPostvak = useCallback((teamId, inhoud, boodschap, bestanden = []) => naElkaar(async () => {
+  const schrijfPostvak = useCallback((teamId, inhoud, boodschap, bestanden = [], gelukt = 'Opgeslagen. Het team leest het bij de volgende run.') => naElkaar(async () => {
     const gh = ghRef.current;
     const id = nieuwId(teamId, inhoud.soort);
     const entry = { id, datum: nuIso(), van: 'tom', ...inhoud };
@@ -127,7 +127,7 @@ function App() {
       const t = m.teams[teamId];
       return { ...m, teams: { ...m.teams, [teamId]: { ...t, postvak: [...t.postvak, { ...entry, pad }] } } };
     });
-    toon('Opgeslagen. Het team leest het bij de volgende run.');
+    toon(gelukt);
     setTimeout(() => herlaad(true), 4000);
     return entry;
   }), [herlaad, toon]);

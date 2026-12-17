@@ -191,6 +191,9 @@ textarea, input[type=text], input[type=password], input[type=number], input[type
 .zb-status { margin-top: auto; border-radius: 16px; background: rgba(255, 255, 255, 0.7); padding: 10px 12px; }
 .zb-status-kop { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
 .zb-status-tekst { font-size: 12px; color: var(--tekst-2); margin-top: 4px; }
+.nu-start { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
+.nu-start .knop { width: 100%; justify-content: center; }
+.nu-start-klaar { margin-top: 10px; font-size: 12px; color: var(--tekst-2); }
 
 .werk { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .bovenbalk { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

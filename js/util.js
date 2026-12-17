@@ -123,7 +123,7 @@ export function datum(x) {
   return isNaN(d) ? null : d;
 }
 
-function zelfdeDag(a, b) {
+export function zelfdeDag(a, b) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
