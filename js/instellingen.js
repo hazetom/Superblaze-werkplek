@@ -89,7 +89,7 @@ export function Instellingen(ctx) {
       </div>
 
       ${teams.length ? html`<h2>Teams</h2>
-      <p>Op pauze zetten betekent: de volgende run ziet de status en stopt meteen. De geplande taak zelf draait nog wel even op. Zet die in Claude uit als je een team langer stopt.</p>
+      <p>${g.vaste_runs ? 'Op pauze zetten betekent: GitHub start geen runs meer voor dat team, ook geen snelle. Zet je het weer op actief, dan pakt de volgende run alles op wat er intussen kwam.' : 'Op pauze zetten betekent: de volgende run ziet de status en stopt meteen. De geplande taak zelf draait nog wel even op. Zet die in Claude uit als je een team langer stopt.'}</p>
       <div class="team-lijst">
         ${teams.map((t) => html`<div class="team-regel">
           <${Avatar} team=${t.id} size=${32} slaapt=${t.cfg.status !== 'actief'} />
@@ -117,9 +117,9 @@ ${model?.bedrijf ? html`<h2>Snelle lijn</h2>
         </select>
       </div>
       <div class="team-regel">
-        <div class="tr-naam"><b>Vaste runs via GitHub</b><div class="sub">${g.vaste_runs ? 'Aan: de vaste runs draaien in GitHub. Zet de geplande taken in Claude uit, anders draait een team twee keer.' : 'Uit: de vaste runs draaien als geplande taak in Claude'}</div></div>
+        <div class="tr-naam"><b>Vaste runs via GitHub</b><div class="sub">${g.vaste_runs ? 'Aan: de vaste runs draaien in GitHub. De geplande taken in Claude staan uit.' : 'Uit: de vaste runs draaien als geplande taak in Claude'}</div></div>
         ${g.vaste_runs
-          ? html`<button class="knop" onClick=${() => zetGithub('vaste_runs', false, 'Tom zet de vaste runs terug naar Claude')}>Terug naar Claude</button>`
+          ? html`<button class="knop" onClick=${() => { if (confirm('De vaste runs terug naar Claude? Zet daarna op claude.ai/code/routines de drie geplande taken weer aan, anders draait een team niet.')) zetGithub('vaste_runs', false, 'Tom zet de vaste runs terug naar Claude'); }}>Terug naar Claude</button>`
           : html`<button class="knop" onClick=${() => { if (confirm('De vaste runs naar GitHub verhuizen? Zet daarna de drie geplande taken in Claude uit.')) zetGithub('vaste_runs', true, 'Tom verhuist de vaste runs naar GitHub'); }}>Naar GitHub</button>`}
       </div>` : null}
 
