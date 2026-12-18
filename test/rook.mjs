@@ -51,7 +51,7 @@ const bestanden = new Map(Object.entries({
     naam: 'Superblaze', tijdzone: 'Europe/Amsterdam',
     via_github: { snelle_lijn: true, vaste_runs: false, per_dag: 20, minuten_per_maand: 2000 },
     teams: [
-      { id: 'groovy', naam: 'Groovy', project: 'Groove 21', rolTekst: 'Groovy zoekt optredens', kleur: '#D9661F', gloed: '#FFCBA4', status: 'actief', statustekst: '', model: 'Sonnet', ritme: [{ dag: 'wo', tijd: '23:12' }], taart: 5, link: null, kanalen: ['updates', 'vragen', 'besluiten', 'te-versturen'], tabs: ['pijplijn'] },
+      { id: 'groovy', naam: 'Groovy', project: 'Groove 21', rolTekst: 'Groovy zoekt optredens', kleur: '#D9661F', gloed: '#FFCBA4', status: 'actief', statustekst: '', model: 'Sonnet', ritme: [{ dag: 'wo', tijd: '23:12' }], taart: 5, link: null, kanalen: ['updates', 'vragen', 'besluiten', 'te-versturen'], tabs: ['pijplijn', 'contacten'] },
       { id: 'max', naam: 'Max', project: 'Hoofdkantoor', rolTekst: 'Max houdt het geheel bij', kleur: '#3A3A3C', gloed: '#D1D1D6', status: 'actief', statustekst: '', model: 'Sonnet', ritme: [{ dag: 'zo', tijd: '07:30' }], taart: 3, link: null, kanalen: ['weekrapport', 'systeem'], tabs: ['taart'] },
       { id: 'bouwer', naam: 'Bouwer', project: 'Werkplek en systeem', rolTekst: 'De bouwer verbetert de werkplek', kleur: '#4A6382', gloed: '#C9D6E6', status: 'actief', statustekst: 'Op afroep, via #bouwen', model: 'Opus', ritme: [], taart: 0, link: null, kanalen: ['bouwen'], tabs: [] },
     ],
@@ -62,6 +62,14 @@ const bestanden = new Map(Object.entries({
   'teams/groovy/berichten/2026-01-01T1200-groovy-1.json': JSON.stringify({ id: '2026-01-01T1200-groovy-1', team: 'groovy', kanaal: 'vragen', soort: 'vraag', datum: iso(gisteren), titel: 'Proefvraag', tekst: 'Klopt dit?', wacht_op_tom: true }),
   'teams/groovy/te-versturen/2099-01-01-proef.md': '---\nid: 2099-01-01-proef\naan: Secretariaat\norganisatie: Proef\nkanaal: mail\nadres: info@voorbeeld.nl\nbron: https://voorbeeld.nl\nonderwerp: Proef\nsoort: eerste\nstatus: klaar\ngmail_account: proef@gmail.com\ngmail_concept: 18c2f5a3b4d6e7f8\n---\nHoi,\n\nProef.\n',
   'teams/max/stand.md': '# Stand van Max\n',
+  // Een lijst zoals die van Groovy: de 16 vaste kolommen, daarna extra kolommen, en veel plekken met status nieuw.
+  'teams/groovy/contacten.csv': [
+    '"id","naam","functie","organisatie","soort","spoor","plaats","adres","kanaal","bron","datum_gevonden","status","laatste_contact","volgende_stap","volgende_datum","notitie","tier","tier_reden"',
+    '"cafe-proef","","","Café Proef","cafe","horeca","Apeldoorn","info@proef.nl","mail","https://proef.nl","2026-12-18","benaderd","2027-01-14","Herinnering","2027-01-24","","S","Live muziek op zondag"',
+    '"oud-huis","","","Het Oude Huis","cafe","horeca","Apeldoorn","","","https://oud.nl","2026-12-17","afgewezen","","","","","C","Dichtgezet"',
+    '"dicht-cafe","","","Dicht Café","cafe","horeca","Apeldoorn","","","https://dicht.nl","2026-12-18","gesloten","","","","","C","Gesloten"',
+    ...Array.from({ length: 250 }, (_, i) => `"plek-${i}","","","Plek ${i}, Proefstad","restaurant","horeca","Proefstad","info@plek${i}.nl","mail","https://plek${i}.nl","2026-12-18","nieuw","","","","","${'SAB'[i % 3]}","Reden ${i}"`),
+  ].join('\n') + '\n',
   'teams/bouwer/stand.md': '# Stand van de bouwer\n',
   'teams/bouwer/verwerkt.json': JSON.stringify({ postvak: {} }),
 }));
@@ -170,6 +178,24 @@ try {
   await page.getByText('Open in Gmail').first().waitFor({ timeout: 10000 });
   await foto(page, 'te-versturen');
 
+  stap = 'Pijplijn';
+  await page.goto(`${basis}/#/t/groovy/tab/pijplijn`);
+  await page.getByText('250 plekken uit het onderzoek nog niet benaderd, 1 gesloten').waitFor({ timeout: 10000 });
+  if (await page.locator('.pijp-kaart').count() !== 2) fouten.push(`Pijplijn: ${await page.locator('.pijp-kaart').count()} kaarten in plaats van 2`);
+  await foto(page, 'pijplijn');
+
+  stap = 'Contacten';
+  await page.goto(`${basis}/#/t/groovy/tab/contacten`);
+  await page.getByRole('button', { name: 'Lopend (2)' }).waitFor({ timeout: 10000 });
+  if (await page.locator('.contacten tbody tr').count() !== 2) fouten.push('Contacten: Lopend toont niet 2 plekken');
+  await page.getByRole('button', { name: 'Tier S (85)' }).click();
+  if (await page.locator('.contacten tbody tr').count() !== 85) fouten.push('Contacten: Tier S toont niet 85 plekken');
+  await page.getByRole('button', { name: 'Alles (253)' }).click();
+  await page.getByText('De eerste 200 van 253. Zoek om de rest te vinden.').waitFor({ timeout: 5000 });
+  await page.getByPlaceholder('Zoek').fill('plek 249,');
+  if (await page.locator('.contacten tbody tr').count() !== 1) fouten.push('Contacten: zoeken op plek 249 vindt niet 1 plek');
+  await foto(page, 'contacten');
+
   stap = '#bouwen';
   await page.goto(`${basis}/#/t/bouwer/k/bouwen`);
   await page.getByPlaceholder('Bericht aan Bouwer in #bouwen').waitFor({ timeout: 10000 });
@@ -193,4 +219,4 @@ if (fouten.length) {
   for (const f of fouten) console.error(`- ${f}`);
   process.exit(1);
 }
-console.log('Rooktest geslaagd: Home, een kanaal, een bericht met snel antwoord, concepten, #bouwen en Instellingen werken.');
+console.log('Rooktest geslaagd: Home, een kanaal, een bericht met snel antwoord, concepten, Pijplijn, Contacten, #bouwen en Instellingen werken.');

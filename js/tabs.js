@@ -28,43 +28,72 @@ export function Tab({ naam, team, ctx }) {
   </main>`;
 }
 
+// Plekken uit een onderzoek die nog niemand benaderde, en plekken die dicht zijn, staan niet in de pijplijn.
+const NOG_NIET = ['nieuw', 'gesloten'];
+const statusVan = (r) => String(r.status || '').toLowerCase().trim();
+const getal = (n) => n.toLocaleString('nl-NL');
+const MAX_RIJEN = 200;
+
 function stapVan(status) {
   const s = String(status || '').toLowerCase().trim();
   if (s === 'geboekt') return 'raak';
-  if (s === 'niet benaderen' || s === 'nee') return 'afgewezen';
+  if (s === 'niet benaderen' || s === 'nee' || s === 'niet-meer-benaderen') return 'afgewezen';
   return STAPPEN.some(([id]) => id === s) ? s : 'gevonden';
 }
 
 function Pijplijn({ team }) {
-  const rijen = team.contacten;
-  if (!rijen.length) return html`<${Leeg} titel="Nog geen contacten" tekst=${`${team.cfg.naam} houdt de contacten bij in contacten.csv. Ze komen hier per stap te staan.`} />`;
+  const alle = team.contacten;
+  if (!alle.length) return html`<${Leeg} titel="Nog geen contacten" tekst=${`${team.cfg.naam} houdt de contacten bij in contacten.csv. Ze komen hier per stap te staan.`} />`;
+  const rijen = alle.filter((r) => !NOG_NIET.includes(statusVan(r)));
+  const nieuw = alle.filter((r) => statusVan(r) === 'nieuw').length;
+  const dicht = alle.filter((r) => statusVan(r) === 'gesloten').length;
   const groepen = STAPPEN.map(([id, label]) => ({ id, label, rijen: rijen.filter((r) => stapVan(r.status) === id) }));
-  return html`<div class="pijplijn">
+  return html`<div>
+    ${nieuw || dicht ? html`<p class="rustig pijp-noot">${[nieuw ? `${getal(nieuw)} plekken uit het onderzoek nog niet benaderd` : '', dicht ? `${getal(dicht)} gesloten` : ''].filter(Boolean).join(', ')}. Ze staan bij Contacten.</p>` : null}
+    <div class="pijplijn">
     ${groepen.map((g) => html`<section class="kolom">
       <div class="kolom-kop"><span>${g.label}</span><span class="sub">${g.rijen.length}</span></div>
       ${g.rijen.map((r) => html`<div class="pijp-kaart">
-        <div class="pk-naam">${r.organisatie || r.naam}</div>
+        <div class="pk-naam">${r.tier ? html`<span class=${`tier tier-${r.tier}`}>${r.tier}</span> ` : null}${r.organisatie || r.naam}</div>
         ${r.organisatie && r.naam ? html`<div class="pk-sub">${r.naam}${r.functie ? `, ${r.functie}` : ''}</div>` : null}
         ${r.soort || r.plaats || r.spoor ? html`<div class="pk-sub">${[r.spoor, r.soort, r.plaats].filter(Boolean).join(' · ')}</div>` : null}
         ${r.volgende_stap ? html`<div class="pk-volgende">${r.volgende_stap}${r.volgende_datum ? `, ${r.volgende_datum}` : ''}</div>` : null}
       </div>`)}
     </section>`)}
+    </div>
   </div>`;
 }
 
 function Contacten({ team }) {
+  const alle = team.contacten;
+  const metTier = alle.some((r) => r.tier);
+  const lopend = alle.filter((r) => !NOG_NIET.includes(statusVan(r)));
   const [zoek, setZoek] = useState('');
-  const rijen = team.contacten.filter((r) => !zoek || Object.values(r).join(' ').toLowerCase().includes(zoek.toLowerCase()));
-  if (!team.contacten.length) return html`<${Leeg} titel="Nog geen contacten" />`;
+  const [filter, setFilter] = useState(metTier && lopend.length ? 'lopend' : 'alles');
+  if (!alle.length) return html`<${Leeg} titel="Nog geen contacten" />`;
+  const filters = metTier ? [
+    ['lopend', `Lopend (${getal(lopend.length)})`],
+    ['S', `Tier S (${getal(alle.filter((r) => r.tier === 'S').length)})`],
+    ['A', `Tier A (${getal(alle.filter((r) => r.tier === 'A').length)})`],
+    ['alles', `Alles (${getal(alle.length)})`],
+  ] : [];
+  const basis = filter === 'lopend' ? lopend : filter === 'S' || filter === 'A' ? alle.filter((r) => r.tier === filter) : alle;
+  const gevonden = basis.filter((r) => !zoek || Object.values(r).join(' ').toLowerCase().includes(zoek.toLowerCase()));
+  const rijen = gevonden.slice(0, MAX_RIJEN);
   return html`<div class="contacten">
+    ${filters.length ? html`<div class="filters" role="group" aria-label="Filter">
+      ${filters.map(([id, label]) => html`
+        <button type="button" class=${'pil' + (filter === id ? ' aan' : '')} aria-pressed=${filter === id} onClick=${() => setFilter(id)}>${label}</button>`)}
+    </div>` : null}
     <input type="search" class="zoek" placeholder="Zoek" value=${zoek} onInput=${(e) => setZoek(e.target.value)} aria-label="Zoek in contacten" />
     <div class="tabel-wrap"><table>
-      <thead><tr><th>Naam</th><th>Organisatie</th><th>Spoor of soort</th><th>Status</th><th>Volgende stap</th><th>Bron</th></tr></thead>
+      <thead><tr>${metTier ? html`<th>Tier</th>` : null}<th>Naam</th><th>Organisatie</th><th>Spoor of soort</th><th>Status</th><th>Volgende stap</th><th>Bron</th></tr></thead>
       <tbody>${rijen.map((r) => {
         const bron = veiligeUrl(r.bron);
         return html`<tr>
+          ${metTier ? html`<td>${r.tier ? html`<span class=${`tier tier-${r.tier}`}>${r.tier}</span>` : null}</td>` : null}
           <td>${r.naam}${r.functie ? html`<div class="sub">${r.functie}</div>` : null}</td>
-          <td>${r.organisatie}</td>
+          <td>${r.organisatie}${metTier && r.plaats ? html`<div class="sub">${r.plaats}</div>` : null}</td>
           <td>${[r.spoor, r.soort].filter(Boolean).join(' · ')}</td>
           <td>${r.status}</td>
           <td>${r.volgende_stap}${r.volgende_datum ? html`<div class="sub">${r.volgende_datum}</div>` : null}</td>
@@ -72,6 +101,8 @@ function Contacten({ team }) {
         </tr>`;
       })}</tbody>
     </table></div>
+    ${!gevonden.length ? html`<p class="rustig">${zoek ? 'Niets gevonden.' : filter === 'lopend' ? 'Nog geen plekken benaderd.' : 'Nog niets.'}</p>` : null}
+    ${gevonden.length > MAX_RIJEN ? html`<p class="rustig">De eerste ${MAX_RIJEN} van ${getal(gevonden.length)}. Zoek om de rest te vinden.</p>` : null}
   </div>`;
 }
 
