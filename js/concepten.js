@@ -90,7 +90,8 @@ function Concept({ team, c, s, ctx }) {
   };
 
   const status = s.status;
-  const label = [KANAAL_LABEL[kanaal] || kanaal.toUpperCase(), c.soort === 'herinnering' ? 'HERINNERING' : null, c.spoor ? c.spoor.toUpperCase() : null].filter(Boolean).join(' · ');
+  const label = [KANAAL_LABEL[kanaal] || kanaal.toUpperCase(), c.soort === 'herinnering' ? 'HERINNERING' : null, c.spoor ? c.spoor.toUpperCase() : null, c.segment ? c.segment.toUpperCase() : null,
+    c.variant === 'moment' ? 'MOMENT' : c.variant ? `VARIANT ${c.variant.toUpperCase()}` : null].filter(Boolean).join(' · ');
   const bron = veiligeUrl(c.bron);
   const lang = (c.tekst || '').length > 280;
 

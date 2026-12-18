@@ -305,6 +305,16 @@ td.waarschuw { color: #B3261E; font-weight: 700; }
 .vb-kop { font-size: 13px; font-weight: 700; color: var(--tekst-2); }
 .vb-getal { font-size: 32px; font-weight: 600; letter-spacing: -0.03em; }
 .vb-form { display: flex; gap: 8px; margin: 8px 0; max-width: 240px; }
+.cijfers { display: flex; flex-direction: column; gap: 14px; }
+.cijfer-tegels { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.ct-getal { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+.ct-label { font-size: 13px; color: var(--tekst-2); }
+.seg-kop { font-size: 15px; margin: 6px 0 0; }
+.seg-spoor { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+tr.totaal td { font-weight: 700; border-bottom: none; }
+.seg-spoor table { table-layout: fixed; min-width: 640px; }
+.seg-spoor th:first-child { width: 22%; }
+.seg-spoor th:last-child { width: 20%; }
 .logboek { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .logboek li { display: flex; gap: 10px; font-size: 14px; background: rgba(255, 255, 255, 0.7); border-radius: 12px; padding: 8px 12px; align-items: baseline; }
 .logboek .tijd { flex: 0 0 110px; }

@@ -1,4 +1,4 @@
-// Tabbladen naast de kanalen: kaart, pijplijn, contacten en de taart.
+// Tabbladen naast de kanalen: kaart, pijplijn, contacten, cijfers en de taart.
 
 import { useState } from '../vendor/hooks.js';
 import { html, Leeg } from './onderdelen.js';
@@ -21,6 +21,7 @@ export function Tab({ naam, team, ctx }) {
   if (naam === 'pijplijn') inhoud = html`<${Pijplijn} team=${team} />`;
   else if (naam === 'contacten') inhoud = html`<${Contacten} team=${team} />`;
   else if (naam === 'taart') inhoud = html`<${Taart} ctx=${ctx} />`;
+  else if (naam === 'cijfers') inhoud = html`<${Cijfers} team=${team} />`;
   else inhoud = html`<${Leeg} titel="Komt later" tekst=${team.cfg.status === 'wacht' ? 'Dit tabblad komt zodra het team draait.' : 'Dit tabblad is nog niet gebouwd.'} />`;
   return html`<main class="kanaal glas">
     <div class="kanaal-kop">
@@ -156,5 +157,67 @@ function Taart({ ctx }) {
         </tr>`;
       })}</tbody>
     </table></div>
+  </div>`;
+}
+
+// Cijfers uit cijfers.json: het doel, de losse cijfers en (bij Coda) een tabel per spoor, segment en variant.
+const SPOOR_VOLGORDE = ['artiest', 'songwriter', 'componist'];
+const SPOOR_NAAM = { artiest: 'Artiest', songwriter: 'Songwriter', componist: 'Componist' };
+const STOP_ZONDER_ANTWOORD = 15;
+const aantal = (n) => (Number.isFinite(n) ? n : 0);
+const procentVan = (deel, geheel) => (geheel ? `${Math.round((100 * deel) / geheel)}%` : '');
+
+function Cijfers({ team }) {
+  const c = team.cijfers;
+  if (!c) return html`<${Leeg} titel="Nog geen cijfers" tekst=${`${team.cfg.naam} schrijft de cijfers na een run in cijfers.json. Ze komen hier te staan.`} />`;
+  const lijst = Array.isArray(c.cijfers) ? c.cijfers.filter((x) => x && x.label) : [];
+  const segmenten = Array.isArray(c.segmenten) ? c.segmenten.filter((s) => s && s.segment) : null;
+  const sporen = segmenten
+    ? [...SPOOR_VOLGORDE, ...new Set(segmenten.map((s) => s.spoor).filter((s) => !SPOOR_VOLGORDE.includes(s)))]
+      .map((id) => ({ id, rijen: segmenten.filter((s) => s.spoor === id) }))
+      .filter((g) => g.rijen.length)
+    : [];
+  return html`<div class="cijfers">
+    ${c.bijgewerkt ? html`<p class="rustig">Bijgewerkt ${wanneer(c.bijgewerkt)}.</p>` : null}
+    ${c.doel ? html`<div class="verbruik glas-licht">
+      <div class="vb-kop">Streefdoel</div>
+      <div class="vb-getal">${c.doel.huidig} van ${c.doel.streef}</div>
+      <div class="sub">${c.doel.label}${c.doel.wanneer ? `, ${c.doel.wanneer}` : ''}</div>
+    </div>` : null}
+    ${lijst.length ? html`<div class="cijfer-tegels">
+      ${lijst.map((x) => html`<div class="cijfer-tegel glas-licht">
+        <div class="ct-getal">${x.waarde === null || x.waarde === undefined || x.waarde === '' ? 'nog niet' : x.waarde}</div>
+        <div class="ct-label">${x.label}</div>
+      </div>`)}
+    </div>` : null}
+    ${segmenten ? html`<section class="segmenten">
+      <h3 class="seg-kop">Per segment en variant</h3>
+      ${!sporen.length ? html`<p class="rustig">Nog geen verstuurde pitches per segment.</p>` : null}
+      ${sporen.map((g) => {
+        const tot = g.rijen.reduce((s, r) => ({ p: s.p + aantal(r.pitches), a: s.a + aantal(r.antwoorden), pos: s.pos + aantal(r.positief), g: s.g + aantal(r.gesprekken) }), { p: 0, a: 0, pos: 0, g: 0 });
+        return html`<div class="seg-spoor">
+          <div class="vb-kop">${SPOOR_NAAM[g.id] || g.id}</div>
+          <div class="tabel-wrap"><table>
+            <thead><tr><th>Segment</th><th>Variant</th><th>Verstuurd</th><th>Antwoorden</th><th></th><th>Positief</th><th>Gesprekken</th><th>Opmerking</th></tr></thead>
+            <tbody>
+              ${g.rijen.map((r) => {
+                const stop = aantal(r.pitches) >= STOP_ZONDER_ANTWOORD && !aantal(r.antwoorden);
+                return html`<tr>
+                  <td>${r.segment}</td>
+                  <td>${r.variant}</td>
+                  <td class=${stop ? 'waarschuw' : ''} title=${stop ? `${STOP_ZONDER_ANTWOORD} of meer zonder antwoord: tijd voor een andere variant` : ''}>${aantal(r.pitches)}</td>
+                  <td>${aantal(r.antwoorden)}</td>
+                  <td class="sub">${procentVan(aantal(r.antwoorden), aantal(r.pitches))}</td>
+                  <td>${aantal(r.positief)}</td>
+                  <td>${aantal(r.gesprekken)}</td>
+                  <td>${r.opmerking || ''}</td>
+                </tr>`;
+              })}
+              <tr class="totaal"><td>Totaal</td><td></td><td>${tot.p}</td><td>${tot.a}</td><td class="sub">${procentVan(tot.a, tot.p)}</td><td>${tot.pos}</td><td>${tot.g}</td><td></td></tr>
+            </tbody>
+          </table></div>
+        </div>`;
+      })}
+    </section>` : null}
   </div>`;
 }

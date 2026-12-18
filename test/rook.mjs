@@ -52,6 +52,7 @@ const bestanden = new Map(Object.entries({
     via_github: { snelle_lijn: true, vaste_runs: false, per_dag: 20, minuten_per_maand: 2000 },
     teams: [
       { id: 'groovy', naam: 'Groovy', project: 'Groove 21', rolTekst: 'Groovy zoekt optredens', kleur: '#D9661F', gloed: '#FFCBA4', status: 'actief', statustekst: '', model: 'Sonnet', ritme: [{ dag: 'wo', tijd: '23:12' }], taart: 5, link: null, kanalen: ['updates', 'vragen', 'besluiten', 'te-versturen'], tabs: ['kaart', 'pijplijn', 'contacten'] },
+      { id: 'coda', naam: 'Coda', project: 'Tom Haze', rolTekst: 'Coda zoekt kansen', kleur: '#B76E5B', gloed: '#F2C4B5', status: 'actief', statustekst: '', model: 'Opus', ritme: [{ dag: 'ma', tijd: '23:14' }, { dag: 'do', tijd: '23:14' }], taart: 25, link: null, kanalen: ['updates', 'te-versturen'], tabs: ['pijplijn', 'contacten', 'cijfers'] },
       { id: 'max', naam: 'Max', project: 'Hoofdkantoor', rolTekst: 'Max houdt het geheel bij', kleur: '#3A3A3C', gloed: '#D1D1D6', status: 'actief', statustekst: '', model: 'Sonnet', ritme: [{ dag: 'zo', tijd: '07:30' }], taart: 3, link: null, kanalen: ['weekrapport', 'systeem'], tabs: ['taart'] },
       { id: 'bouwer', naam: 'Bouwer', project: 'Werkplek en systeem', rolTekst: 'De bouwer verbetert de werkplek', kleur: '#4A6382', gloed: '#C9D6E6', status: 'actief', statustekst: 'Op afroep, via #bouwen', model: 'Opus', ritme: [], taart: 0, link: null, kanalen: ['bouwen'], tabs: [] },
     ],
@@ -62,6 +63,20 @@ const bestanden = new Map(Object.entries({
   'teams/groovy/berichten/2026-01-01T1200-groovy-1.json': JSON.stringify({ id: '2026-01-01T1200-groovy-1', team: 'groovy', kanaal: 'vragen', soort: 'vraag', datum: iso(gisteren), titel: 'Proefvraag', tekst: 'Klopt dit?', wacht_op_tom: true }),
   'teams/groovy/te-versturen/2099-01-01-proef.md': '---\nid: 2099-01-01-proef\naan: Secretariaat\norganisatie: Proef\nkanaal: mail\nadres: info@voorbeeld.nl\nbron: https://voorbeeld.nl\nonderwerp: Proef\nsoort: eerste\ncontact: plek-2\nstatus: klaar\ngmail_account: proef@gmail.com\ngmail_concept: 18c2f5a3b4d6e7f8\n---\nHoi,\n\nProef.\n',
   'teams/max/stand.md': '# Stand van Max\n',
+  // Coda: cijfers per spoor, segment en variant. Eén segment raakt de stopregel (15 zonder antwoord).
+  'teams/coda/stand.md': '# Stand van Coda\n',
+  'teams/coda/cijfers.json': JSON.stringify({
+    bijgewerkt: iso(gisteren),
+    doel: { label: 'echte antwoorden', huidig: 2, streef: 10, wanneer: 'eind juni 2027' },
+    cijfers: [{ label: 'Pitches componist', waarde: 5 }, { label: 'Pitches artiest', waarde: 16 }, { label: 'Gesprekken', waarde: null }],
+    segmenten: [
+      { spoor: 'componist', segment: 'blaasmuziek', variant: 'moment', pitches: 3, antwoorden: 1, positief: 1, gesprekken: 0 },
+      { spoor: 'componist', segment: 'gamestudio', variant: 'moment', pitches: 2, antwoorden: 1, positief: 0, gesprekken: 0 },
+      { spoor: 'artiest', segment: 'radio-regionaal', variant: 'a', pitches: 15, antwoorden: 0, positief: 0, gesprekken: 0, opmerking: 'Proefopmerking' },
+      { spoor: 'artiest', segment: 'radio-regionaal', variant: 'b', pitches: 1, antwoorden: 0, positief: 0, gesprekken: 0 },
+    ],
+  }),
+  'teams/coda/te-versturen/2099-01-02-proef.md': '---\nid: 2099-01-02-proef\naan: Studio\norganisatie: Proefstudio\nkanaal: mail\nadres: info@studio.nl\nbron: https://studio.nl\nonderwerp: Proef\nsoort: eerste\nspoor: componist\nsegment: gamestudio\ndeur: moment\nvariant: moment\nstatus: klaar\n---\nHoi,\n\nProef.\n',
   // Een lijst zoals die van Groovy: de 16 vaste kolommen, daarna extra kolommen, en veel plekken met status nieuw.
   'teams/groovy/contacten.csv': [
     '"id","naam","functie","organisatie","soort","spoor","plaats","adres","kanaal","bron","datum_gevonden","status","laatste_contact","volgende_stap","volgende_datum","notitie","tier","tier_reden"',
@@ -211,6 +226,24 @@ try {
   if (await page.locator('.contacten tbody tr').count() !== 1) fouten.push('Contacten: zoeken op plek 249 vindt niet 1 plek');
   await foto(page, 'contacten');
 
+  stap = 'Cijfers';
+  await page.goto(`${basis}/#/t/coda/tab/cijfers`);
+  await page.getByText('2 van 10').waitFor({ timeout: 10000 });
+  await page.getByText('Per segment en variant').waitFor({ timeout: 5000 });
+  if (await page.locator('.cijfer-tegel').count() !== 3) fouten.push('Cijfers: niet 3 tegels');
+  if (await page.locator('.seg-spoor').count() !== 2) fouten.push('Cijfers: niet 2 sporen');
+  if ((await page.locator('.seg-spoor .vb-kop').allTextContents()).join(',') !== 'Artiest,Componist') fouten.push('Cijfers: sporen niet in de volgorde artiest, componist');
+  if (await page.locator('td.waarschuw').count() !== 1) fouten.push('Cijfers: de stopregel is niet 1 keer gemarkeerd');
+  await page.getByText('nog niet', { exact: true }).waitFor({ timeout: 5000 });
+  await page.getByText('Proefopmerking').waitFor({ timeout: 5000 });
+  const totaal = await page.locator('.seg-spoor').last().locator('tr.totaal td').allTextContents();
+  if (totaal.slice(0, 5).join('|') !== 'Totaal||5|2|40%') fouten.push(`Cijfers: totaal componist klopt niet: ${totaal.join('|')}`);
+  await foto(page, 'cijfers');
+
+  stap = 'Coda, #te-versturen';
+  await page.goto(`${basis}/#/t/coda/k/te-versturen`);
+  await page.getByText('COMPONIST · GAMESTUDIO · MOMENT', { exact: false }).first().waitFor({ timeout: 10000 });
+
   stap = 'Kaart';
   const postvakVan = (soort) => geschreven.filter((p) => p.startsWith('teams/groovy/postvak/')).map((p) => JSON.parse(bestanden.get(p))).filter((b) => b.soort === soort);
   await page.goto(`${basis}/#/t/groovy/tab/kaart`);
@@ -277,4 +310,4 @@ if (fouten.length) {
   for (const f of fouten) console.error(`- ${f}`);
   process.exit(1);
 }
-console.log('Rooktest geslaagd: Home, een kanaal, een bericht met snel antwoord, concepten, Pijplijn, Contacten, de Kaart (ook op de telefoon), #bouwen en Instellingen werken.');
+console.log('Rooktest geslaagd: Home, een kanaal, een bericht met snel antwoord, concepten, Pijplijn, Contacten, Cijfers, de Kaart (ook op de telefoon), #bouwen en Instellingen werken.');
