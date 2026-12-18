@@ -138,7 +138,7 @@ function Concept({ team, c, s, ctx }) {
 }
 
 // Het team zette het concept ook klaar in Gmail. De link opent dat concept, of anders de map Concepten.
-function gmailLink(c) {
+export function gmailLink(c) {
   const account = String(c.gmail_account || '').trim();
   if (!/^[^@\s/?#&]+@[^@\s/?#&]+\.[a-z]{2,}$/i.test(account)) return null;
   const id = String(c.gmail_concept || '').trim();

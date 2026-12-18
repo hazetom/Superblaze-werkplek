@@ -1,12 +1,13 @@
-// Tabbladen naast de kanalen: pijplijn, contacten en de taart.
+// Tabbladen naast de kanalen: kaart, pijplijn, contacten en de taart.
 
 import { useState } from '../vendor/hooks.js';
 import { html, Leeg } from './onderdelen.js';
 import { Avatar } from './avatars.js';
 import { runsDezeWeek, laatsteRun, verbruik } from './model.js';
 import { wanneer, veiligeUrl } from './util.js';
+import { Kaart } from './kaart.js';
 
-export const TAB_NAAM = { pijplijn: 'Pijplijn', contacten: 'Contacten', taart: 'Taart', cijfers: 'Cijfers', contentkalender: 'Contentkalender' };
+export const TAB_NAAM = { kaart: 'Kaart', pijplijn: 'Pijplijn', contacten: 'Contacten', taart: 'Taart', cijfers: 'Cijfers', contentkalender: 'Contentkalender' };
 
 const STAPPEN = [
   ['gevonden', 'Gevonden'], ['onderzocht', 'Onderzocht'], ['benaderd', 'Benaderd'], ['herinnerd', 'Herinnerd'],
@@ -14,6 +15,8 @@ const STAPPEN = [
 ];
 
 export function Tab({ naam, team, ctx }) {
+  // De kaart vult het hele werkvlak en heeft zijn eigen kop.
+  if (naam === 'kaart') return html`<${Kaart} key=${team.id} team=${team} ctx=${ctx} />`;
   let inhoud;
   if (naam === 'pijplijn') inhoud = html`<${Pijplijn} team=${team} />`;
   else if (naam === 'contacten') inhoud = html`<${Contacten} team=${team} />`;

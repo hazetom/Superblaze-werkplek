@@ -51,7 +51,7 @@ const bestanden = new Map(Object.entries({
     naam: 'Superblaze', tijdzone: 'Europe/Amsterdam',
     via_github: { snelle_lijn: true, vaste_runs: false, per_dag: 20, minuten_per_maand: 2000 },
     teams: [
-      { id: 'groovy', naam: 'Groovy', project: 'Groove 21', rolTekst: 'Groovy zoekt optredens', kleur: '#D9661F', gloed: '#FFCBA4', status: 'actief', statustekst: '', model: 'Sonnet', ritme: [{ dag: 'wo', tijd: '23:12' }], taart: 5, link: null, kanalen: ['updates', 'vragen', 'besluiten', 'te-versturen'], tabs: ['pijplijn', 'contacten'] },
+      { id: 'groovy', naam: 'Groovy', project: 'Groove 21', rolTekst: 'Groovy zoekt optredens', kleur: '#D9661F', gloed: '#FFCBA4', status: 'actief', statustekst: '', model: 'Sonnet', ritme: [{ dag: 'wo', tijd: '23:12' }], taart: 5, link: null, kanalen: ['updates', 'vragen', 'besluiten', 'te-versturen'], tabs: ['kaart', 'pijplijn', 'contacten'] },
       { id: 'max', naam: 'Max', project: 'Hoofdkantoor', rolTekst: 'Max houdt het geheel bij', kleur: '#3A3A3C', gloed: '#D1D1D6', status: 'actief', statustekst: '', model: 'Sonnet', ritme: [{ dag: 'zo', tijd: '07:30' }], taart: 3, link: null, kanalen: ['weekrapport', 'systeem'], tabs: ['taart'] },
       { id: 'bouwer', naam: 'Bouwer', project: 'Werkplek en systeem', rolTekst: 'De bouwer verbetert de werkplek', kleur: '#4A6382', gloed: '#C9D6E6', status: 'actief', statustekst: 'Op afroep, via #bouwen', model: 'Opus', ritme: [], taart: 0, link: null, kanalen: ['bouwen'], tabs: [] },
     ],
@@ -60,7 +60,7 @@ const bestanden = new Map(Object.entries({
   'teams/groovy/logboek.md': `- ${iso(gisteren).slice(0, 10)} 23:20 | Proefrun. |\n`,
   'teams/groovy/verwerkt.json': JSON.stringify({ postvak: {} }),
   'teams/groovy/berichten/2026-01-01T1200-groovy-1.json': JSON.stringify({ id: '2026-01-01T1200-groovy-1', team: 'groovy', kanaal: 'vragen', soort: 'vraag', datum: iso(gisteren), titel: 'Proefvraag', tekst: 'Klopt dit?', wacht_op_tom: true }),
-  'teams/groovy/te-versturen/2099-01-01-proef.md': '---\nid: 2099-01-01-proef\naan: Secretariaat\norganisatie: Proef\nkanaal: mail\nadres: info@voorbeeld.nl\nbron: https://voorbeeld.nl\nonderwerp: Proef\nsoort: eerste\nstatus: klaar\ngmail_account: proef@gmail.com\ngmail_concept: 18c2f5a3b4d6e7f8\n---\nHoi,\n\nProef.\n',
+  'teams/groovy/te-versturen/2099-01-01-proef.md': '---\nid: 2099-01-01-proef\naan: Secretariaat\norganisatie: Proef\nkanaal: mail\nadres: info@voorbeeld.nl\nbron: https://voorbeeld.nl\nonderwerp: Proef\nsoort: eerste\ncontact: plek-2\nstatus: klaar\ngmail_account: proef@gmail.com\ngmail_concept: 18c2f5a3b4d6e7f8\n---\nHoi,\n\nProef.\n',
   'teams/max/stand.md': '# Stand van Max\n',
   // Een lijst zoals die van Groovy: de 16 vaste kolommen, daarna extra kolommen, en veel plekken met status nieuw.
   'teams/groovy/contacten.csv': [
@@ -70,6 +70,19 @@ const bestanden = new Map(Object.entries({
     '"dicht-cafe","","","Dicht Café","cafe","horeca","Apeldoorn","","","https://dicht.nl","2026-12-18","gesloten","","","","","C","Gesloten"',
     ...Array.from({ length: 250 }, (_, i) => `"plek-${i}","","","Plek ${i}, Proefstad","restaurant","horeca","Proefstad","info@plek${i}.nl","mail","https://plek${i}.nl","2026-12-18","nieuw","","","","","${'SAB'[i % 3]}","Reden ${i}"`),
   ].join('\n') + '\n',
+  // De kaart: verzonnen punten in de Noordzee, rond een verzonnen plaats. Een paar met een adres, de rest in het midden van de plaats.
+  'teams/groovy/plekken-geo.json': JSON.stringify({
+    uitleg: 'Proef', bron: 'Proef', centrum: { naam: 'Proefstad', lat: 53.6, lon: 3.6 }, bijgewerkt: '2026-12-18 12:00',
+    plekken: Object.fromEntries([
+      ['cafe-proef', { lat: 53.601, lon: 3.598, precisie: 'adres', km: 0.4, woonplaats: 'Apeldoorn', zoek: 'x' }],
+      ['oud-huis', { lat: 53.605, lon: 3.594, precisie: 'adres', km: 0.8, woonplaats: 'Apeldoorn', zoek: 'x' }],
+      ...Array.from({ length: 250 }, (_, i) => [`plek-${i}`, i < 5
+        ? { lat: 53.64 + i * 0.002, lon: 3.68 + i * 0.003, precisie: 'adres', km: 6.8, woonplaats: 'Proefstad', zoek: 'x' }
+        : { lat: 53.65, lon: 3.69, precisie: 'plaats', km: 7.6, woonplaats: 'Proefstad', zoek: 'x' }]),
+    ]),
+  }),
+  'teams/groovy/witte-vlekken.json': JSON.stringify({ uitleg: 'Proef', straal_km: 30, vlekken: [{ naam: 'Leegdorp', gemeente: 'Proef', provincie: 'Gelderland', lat: 53.7, lon: 3.5, km: 12.9, adressen: 900 }], woonplaatsen_binnen_straal: 1 }),
+  'teams/groovy/keuze.json': JSON.stringify({ week: '2026-W53', plekken: [{ id: 'plek-1', nummer: 1, reden: 'Proefreden voor de keuze' }] }),
   'teams/bouwer/stand.md': '# Stand van de bouwer\n',
   'teams/bouwer/verwerkt.json': JSON.stringify({ postvak: {} }),
 }));
@@ -141,9 +154,11 @@ try {
     localStorage.setItem('sb:instellingen', JSON.stringify({ token: 'proef', owner: 'hazetom', repo: 'Superblaze', branch: 'main' }));
   });
   await context.route('https://api.github.com/**', github);
+  // De ondergrond van de kaart komt in de test nergens vandaan: zo testen we ook wat je dan ziet.
+  await context.route('https://service.pdok.nl/**', (r) => r.abort());
   const page = await context.newPage();
   page.on('pageerror', (e) => fouten.push(`fout in de pagina: ${e.message}`));
-  page.on('console', (m) => { if (m.type() === 'error') fouten.push(`console: ${m.text()}`); });
+  page.on('console', (m) => { if (m.type() === 'error' && !m.location().url.startsWith('https://service.pdok.nl/')) fouten.push(`console: ${m.text()}`); });
 
   stap = 'Home';
   await page.goto(`${basis}/#/`);
@@ -196,6 +211,49 @@ try {
   if (await page.locator('.contacten tbody tr').count() !== 1) fouten.push('Contacten: zoeken op plek 249 vindt niet 1 plek');
   await foto(page, 'contacten');
 
+  stap = 'Kaart';
+  const postvakVan = (soort) => geschreven.filter((p) => p.startsWith('teams/groovy/postvak/')).map((p) => JSON.parse(bestanden.get(p))).filter((b) => b.soort === soort);
+  await page.goto(`${basis}/#/t/groovy/tab/kaart`);
+  await page.locator('.kr-rij').first().waitFor({ timeout: 15000 });
+  await page.getByText('De ondergrond laadt niet. De pins werken gewoon.').waitFor({ timeout: 15000 });
+  if (!(await page.locator('.kl-vlekgroep').count())) fouten.push('Kaart: de witte vlek staat niet op de kaart');
+  await foto(page, 'kaart');
+  await page.getByRole('button', { name: /^Te doen voor jou/ }).click();
+  if (await page.locator('.kr-rij').count() !== 1) fouten.push('Kaart: Te doen voor jou toont niet 1 plek');
+  await page.locator('.kr-rij').first().click();
+  await page.getByRole('button', { name: 'Ik heb hem verstuurd' }).click();
+  await page.getByText('Opgeslagen.', { exact: false }).first().waitFor({ timeout: 10000 });
+  const status = postvakVan('concept-status')[0];
+  if (!status || status.op !== 'teams/groovy/te-versturen/2099-01-01-proef.md' || status.status !== 'verstuurd') fouten.push(`Kaart: verstuurd klopt niet: ${JSON.stringify(status)}`);
+  stap = 'Kaart, keuze van Groovy';
+  await page.getByRole('button', { name: /Lijst/ }).first().click();
+  await page.getByRole('button', { name: /^Keuze van Groovy/ }).click();
+  await page.locator('.kr-rij').first().click();
+  await page.locator('.kr-keuze', { hasText: 'Proefreden voor de keuze' }).waitFor({ timeout: 5000 });
+  await page.getByRole('button', { name: 'Schrijf een bericht' }).click();
+  await page.getByText('Groovy maakt een bericht voor deze plek').waitFor({ timeout: 10000 });
+  await page.locator('#kr-notitie').fill('Proefnotitie');
+  await page.getByRole('button', { name: 'Bewaar notitie' }).click();
+  await page.getByText('Notitie: Proefnotitie').waitFor({ timeout: 10000 });
+  const plek = postvakVan('plek');
+  if (!plek.some((b) => b.contact === 'plek-1' && b.actie === 'benaderen')) fouten.push(`Kaart: opdracht niet in het postvak: ${JSON.stringify(plek)}`);
+  if (!plek.some((b) => b.contact === 'plek-1' && b.actie === 'notitie' && b.tekst === 'Proefnotitie')) fouten.push('Kaart: notitie niet in het postvak');
+  await foto(page, 'kaart-plek');
+  stap = 'Kaart, zoeken';
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^Alles/ }).click();
+  await page.getByPlaceholder('Zoek op naam, plaats of soort').fill('plek 249,');
+  if (await page.locator('.kr-rij').count() !== 1) fouten.push('Kaart: zoeken op plek 249 vindt niet 1 plek');
+
+  stap = 'Kaart op de telefoon';
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.kr-rij').first().click();
+  await page.locator('.kr-plek').waitFor({ timeout: 5000 });
+  if (await page.locator('.kr-plek').evaluate((e) => getComputedStyle(e).position) !== 'fixed') fouten.push('Kaart: op de telefoon opent een plek niet als onderkaart');
+  await foto(page, 'kaart-telefoon');
+  await page.getByRole('button', { name: /Lijst/ }).first().click();
+  await page.setViewportSize({ width: 1280, height: 860 });
+
   stap = '#bouwen';
   await page.goto(`${basis}/#/t/bouwer/k/bouwen`);
   await page.getByPlaceholder('Bericht aan Bouwer in #bouwen').waitFor({ timeout: 10000 });
@@ -219,4 +277,4 @@ if (fouten.length) {
   for (const f of fouten) console.error(`- ${f}`);
   process.exit(1);
 }
-console.log('Rooktest geslaagd: Home, een kanaal, een bericht met snel antwoord, concepten, Pijplijn, Contacten, #bouwen en Instellingen werken.');
+console.log('Rooktest geslaagd: Home, een kanaal, een bericht met snel antwoord, concepten, Pijplijn, Contacten, de Kaart (ook op de telefoon), #bouwen en Instellingen werken.');

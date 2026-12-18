@@ -8,6 +8,8 @@ const CACHE = 'sb:blob:';
 const RELEVANT = [
   /^bedrijf\.json$/,
   /^teams\/[a-z0-9-]+\/(stand\.md|logboek\.md|besluiten\.md|cijfers\.json|verwerkt\.json|contacten\.csv)$/,
+  // Voor de kaart: waar de plekken liggen, de witte vlekken en de keuze van de week.
+  /^teams\/[a-z0-9-]+\/(plekken-geo|witte-vlekken|keuze)\.json$/,
   /^teams\/[a-z0-9-]+\/(berichten|postvak)\/[^/]+\.json$/,
   /^teams\/[a-z0-9-]+\/te-versturen\/[^/]+\.md$/,
 ];
@@ -79,6 +81,7 @@ export function bouwModel(teksten, shas = {}) {
     teams[cfg.id] = {
       id: cfg.id, cfg, stand: '', logboek: '', besluiten: '', cijfers: null, verwerkt: {},
       berichten: [], postvak: [], concepten: [], contacten: [], fouten: [],
+      geo: null, centrum: null, vlekken: null, keuze: null,
     };
   }
 
@@ -94,6 +97,9 @@ export function bouwModel(teksten, shas = {}) {
     else if (rest === 'cijfers.json') team.cijfers = parseJSON(tekst) ?? null;
     else if (rest === 'verwerkt.json') team.verwerkt = (parseJSON(tekst) || {}).postvak || {};
     else if (rest === 'contacten.csv') team.contacten = parseCSV(tekst);
+    else if (rest === 'plekken-geo.json') { const g = parseJSON(tekst); team.geo = g?.plekken || null; team.centrum = g?.centrum || null; }
+    else if (rest === 'witte-vlekken.json') team.vlekken = parseJSON(tekst)?.vlekken || null;
+    else if (rest === 'keuze.json') team.keuze = parseJSON(tekst) || null;
     else if (rest.startsWith('berichten/')) {
       const b = parseJSON(tekst);
       const fout = controleerBericht(b);
