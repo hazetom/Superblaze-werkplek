@@ -51,7 +51,7 @@ const bestanden = new Map(Object.entries({
     naam: 'Superblaze', tijdzone: 'Europe/Amsterdam',
     via_github: { snelle_lijn: true, vaste_runs: false, per_dag: 20, minuten_per_maand: 2000 },
     teams: [
-      { id: 'groovy', naam: 'Groovy', project: 'Groove 21', rolTekst: 'Groovy zoekt optredens', kleur: '#D9661F', gloed: '#FFCBA4', status: 'actief', statustekst: '', model: 'Sonnet', ritme: [{ dag: 'wo', tijd: '23:12' }], taart: 5, link: null, kanalen: ['updates', 'vragen', 'besluiten', 'te-versturen'], tabs: ['kaart', 'pijplijn', 'contacten'] },
+      { id: 'groovy', naam: 'Groovy', project: 'Groove 21', rolTekst: 'Groovy zoekt optredens', kleur: '#D9661F', gloed: '#FFCBA4', status: 'actief', statustekst: '', model: 'Sonnet', ritme: [{ dag: 'wo', tijd: '23:12' }], taart: 5, link: null, kanalen: ['updates', 'vragen', 'besluiten', 'te-versturen'], tabs: ['kaart', 'scoutrapport', 'pijplijn', 'contacten'] },
       { id: 'coda', naam: 'Coda', project: 'Tom Haze', rolTekst: 'Coda zoekt kansen', kleur: '#B76E5B', gloed: '#F2C4B5', status: 'actief', statustekst: '', model: 'Opus', ritme: [{ dag: 'ma', tijd: '23:14' }, { dag: 'do', tijd: '23:14' }], taart: 25, link: null, kanalen: ['updates', 'te-versturen'], tabs: ['pijplijn', 'contacten', 'cijfers'] },
       { id: 'max', naam: 'Max', project: 'Hoofdkantoor', rolTekst: 'Max houdt het geheel bij', kleur: '#3A3A3C', gloed: '#D1D1D6', status: 'actief', statustekst: '', model: 'Sonnet', ritme: [{ dag: 'zo', tijd: '07:30' }], taart: 3, link: null, kanalen: ['weekrapport', 'systeem'], tabs: ['taart'] },
       { id: 'bouwer', naam: 'Bouwer', project: 'Werkplek en systeem', rolTekst: 'De bouwer verbetert de werkplek', kleur: '#4A6382', gloed: '#C9D6E6', status: 'actief', statustekst: 'Op afroep, via #bouwen', model: 'Opus', ritme: [], taart: 0, link: null, kanalen: ['bouwen'], tabs: [] },
@@ -98,6 +98,16 @@ const bestanden = new Map(Object.entries({
   }),
   'teams/groovy/witte-vlekken.json': JSON.stringify({ uitleg: 'Proef', straal_km: 30, vlekken: [{ naam: 'Leegdorp', gemeente: 'Proef', provincie: 'Gelderland', lat: 53.7, lon: 3.5, km: 12.9, adressen: 900 }], woonplaatsen_binnen_straal: 1 }),
   'teams/groovy/keuze.json': JSON.stringify({ week: '2026-W53', plekken: [{ id: 'plek-1', nummer: 1, reden: 'Proefreden voor de keuze' }] }),
+  // Het scoutrapport: twee uitgelicht (één met concept, één met een foto die niet laadt), één ook gekozen, en een eerdere week.
+  'teams/groovy/scout/2026-W53.json': JSON.stringify({
+    week: '2026-W53', datum: '2026-12-30T10:21:00+01:00', titel: 'Proefkop van de week', inleiding: 'Proefinleiding.', hoe_ik_koos: 'Proef: zo koos ik.',
+    uitgelicht: [
+      { id: 'plek-2', omschrijving: 'Proefomschrijving twee.', in_het_kort: 'Proef in het kort.', waarom_nu: 'Proef waarom nu.', kans: 4, kans_woord: 'groot', past: 'goed', kanaal: 'mail', kanaal_reden: 'Proefreden mail.', fotos: [], gasten: ['Proefgast.'], gasten_bron: 'Proefbron.', twijfels: ['Proeftwijfel.'], concept: '2099-01-01-proef' },
+      { id: 'plek-3', omschrijving: 'Proefomschrijving drie.', waarom_nu: 'Proef nu.', kans: 2, kanaal: 'dm-instagram', kanaal_reden: 'Proefreden DM.', fotos: [{ url: 'https://voorbeeld.invalid/kapot.jpg', bron: 'https://voorbeeld.invalid/', onderschrift: 'Proeffoto die niet laadt' }], concept: '' },
+    ],
+    overig: [{ id: 'plek-4', reden: 'Proefreden ook gekozen.', kanaal: 'formulier' }],
+  }),
+  'teams/groovy/scout/2026-W52.json': JSON.stringify({ week: '2026-W52', datum: '2026-12-23T10:21:00+01:00', inleiding: 'Eerdere proefweek.', uitgelicht: [], overig: [{ id: 'plek-5', reden: 'Eerder gekozen.' }] }),
   'teams/bouwer/stand.md': '# Stand van de bouwer\n',
   'teams/bouwer/verwerkt.json': JSON.stringify({ postvak: {} }),
 }));
@@ -171,9 +181,10 @@ try {
   await context.route('https://api.github.com/**', github);
   // De ondergrond van de kaart komt in de test nergens vandaan: zo testen we ook wat je dan ziet.
   await context.route('https://service.pdok.nl/**', (r) => r.abort());
+  await context.route('https://voorbeeld.invalid/**', (r) => r.abort());
   const page = await context.newPage();
   page.on('pageerror', (e) => fouten.push(`fout in de pagina: ${e.message}`));
-  page.on('console', (m) => { if (m.type() === 'error' && !m.location().url.startsWith('https://service.pdok.nl/')) fouten.push(`console: ${m.text()}`); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/^https:\/\/(service\.pdok\.nl|voorbeeld\.invalid)\//.test(m.location().url)) fouten.push(`console: ${m.text()}`); });
 
   stap = 'Home';
   await page.goto(`${basis}/#/`);
@@ -287,6 +298,49 @@ try {
   await page.getByRole('button', { name: /Lijst/ }).first().click();
   await page.setViewportSize({ width: 1280, height: 860 });
 
+  stap = 'Scoutrapport';
+  const sub = (t) => { stap = `Scoutrapport: ${t}`; };
+  await page.goto(`${basis}/#/t/groovy/tab/scoutrapport`);
+  await page.locator('.sc-kaart').first().waitFor({ timeout: 10000 });
+  await page.getByText('Proefkop van de week').waitFor({ timeout: 5000 });
+  if (await page.locator('.sc-kaart').count() !== 2) fouten.push('Scoutrapport: niet 2 uitgelichte plekken');
+  if (await page.locator('.sc-rij').count() !== 1) fouten.push('Scoutrapport: niet 1 plek bij Ook gekozen');
+  sub('foto die niet laadt');
+  await page.locator('.sc-foto.leeg', { hasText: 'Proeffoto die niet laadt' }).waitFor({ timeout: 10000 });
+  await foto(page, 'scoutrapport');
+  const kaart1 = page.locator('.sc-kaart').nth(0);
+  // Het concept van plek-2 is op de kaart al als verstuurd gemarkeerd: dat toont het rapport ook.
+  await kaart1.locator('.sc-gekozen', { hasText: 'Je hebt het bericht verstuurd' }).waitFor({ timeout: 5000 });
+  const kaart2 = page.locator('.sc-kaart').nth(1);
+  sub('anders');
+  await kaart2.getByRole('button', { name: 'Anders' }).click();
+  await kaart2.getByLabel('Wat wil je anders?').fill('Proef: liever een mail');
+  await kaart2.getByRole('button', { name: 'Geef door' }).click();
+  await kaart2.locator('.sc-gekozen', { hasText: 'Proef: liever een mail' }).waitFor({ timeout: 10000 });
+  const anders = postvakVan('plek').find((b) => b.actie === 'anders');
+  if (!anders || anders.contact !== 'plek-3' || anders.week !== '2026-W53' || anders.tekst !== 'Proef: liever een mail') fouten.push(`Scoutrapport: anders klopt niet: ${JSON.stringify(anders)}`);
+  sub('ongedaan en overslaan');
+  await kaart2.getByRole('button', { name: 'Ongedaan' }).click();
+  await kaart2.getByRole('button', { name: 'Overslaan' }).click();
+  await kaart2.locator('.sc-gekozen', { hasText: 'Je slaat deze plek over' }).waitFor({ timeout: 10000 });
+  if (!postvakVan('plek').some((b) => b.contact === 'plek-3' && b.actie === 'overslaan' && !b.waarde)) fouten.push('Scoutrapport: overslaan niet in het postvak');
+  stap = 'Scoutrapport, één plek';
+  await kaart1.getByRole('link', { name: 'Hele rapport' }).click();
+  await page.locator('.sc-plekpagina').waitFor({ timeout: 5000 });
+  await page.getByText('Proeftwijfel.').waitFor({ timeout: 5000 });
+  await page.getByRole('link', { name: 'Volgende plek' }).click();
+  await page.locator('.sc-plekpagina h1', { hasText: 'Plek 3' }).waitFor({ timeout: 5000 });
+  await page.getByRole('link', { name: /Scoutrapport week 53/ }).click();
+  await page.getByLabel('Kies een week').selectOption('2026-W52');
+  await page.getByText('Eerder gekozen.').waitFor({ timeout: 5000 });
+  stap = 'Scoutrapport op de telefoon';
+  await page.setViewportSize({ width: 412, height: 915 });
+  await page.goto(`${basis}/#/t/groovy/tab/scoutrapport/2026-W53/plek-2`);
+  await page.locator('.sc-plekpagina').waitFor({ timeout: 5000 });
+  if (await page.evaluate(() => document.documentElement.scrollWidth) > 412) fouten.push('Scoutrapport: op de telefoon is de pagina breder dan het scherm');
+  await foto(page, 'scoutrapport-telefoon');
+  await page.setViewportSize({ width: 1280, height: 860 });
+
   stap = '#bouwen';
   await page.goto(`${basis}/#/t/bouwer/k/bouwen`);
   await page.getByPlaceholder('Bericht aan Bouwer in #bouwen').waitFor({ timeout: 10000 });
@@ -310,4 +364,4 @@ if (fouten.length) {
   for (const f of fouten) console.error(`- ${f}`);
   process.exit(1);
 }
-console.log('Rooktest geslaagd: Home, een kanaal, een bericht met snel antwoord, concepten, Pijplijn, Contacten, Cijfers, de Kaart (ook op de telefoon), #bouwen en Instellingen werken.');
+console.log('Rooktest geslaagd: Home, een kanaal, een bericht met snel antwoord, concepten, Pijplijn, Contacten, Cijfers, de Kaart (ook op de telefoon), het Scoutrapport, #bouwen en Instellingen werken.');

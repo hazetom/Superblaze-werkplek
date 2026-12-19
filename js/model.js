@@ -11,6 +11,8 @@ const RELEVANT = [
   // Voor de kaart: waar de plekken liggen, de witte vlekken en de keuze van de week.
   /^teams\/[a-z0-9-]+\/(plekken-geo|witte-vlekken|keuze)\.json$/,
   /^teams\/[a-z0-9-]+\/(berichten|postvak)\/[^/]+\.json$/,
+  // Het scoutrapport van Groovy: één bestand per week.
+  /^teams\/[a-z0-9-]+\/scout\/\d{4}-W\d{2}\.json$/,
   /^teams\/[a-z0-9-]+\/te-versturen\/[^/]+\.md$/,
 ];
 
@@ -81,7 +83,7 @@ export function bouwModel(teksten, shas = {}) {
     teams[cfg.id] = {
       id: cfg.id, cfg, stand: '', logboek: '', besluiten: '', cijfers: null, verwerkt: {},
       berichten: [], postvak: [], concepten: [], contacten: [], fouten: [],
-      geo: null, centrum: null, vlekken: null, keuze: null,
+      geo: null, centrum: null, vlekken: null, keuze: null, scout: [],
     };
   }
 
@@ -100,6 +102,12 @@ export function bouwModel(teksten, shas = {}) {
     else if (rest === 'plekken-geo.json') { const g = parseJSON(tekst); team.geo = g?.plekken || null; team.centrum = g?.centrum || null; }
     else if (rest === 'witte-vlekken.json') team.vlekken = parseJSON(tekst)?.vlekken || null;
     else if (rest === 'keuze.json') team.keuze = parseJSON(tekst) || null;
+    else if (rest.startsWith('scout/')) {
+      const r = parseJSON(tekst);
+      const week = rest.slice('scout/'.length).replace(/\.json$/, '');
+      if (!r || typeof r !== 'object') team.fouten.push(`${pad}: geen geldig scoutrapport`);
+      else team.scout.push({ ...r, week, pad });
+    }
     else if (rest.startsWith('berichten/')) {
       const b = parseJSON(tekst);
       const fout = controleerBericht(b);
@@ -121,6 +129,7 @@ export function bouwModel(teksten, shas = {}) {
     t.berichten.sort(opDatum);
     t.postvak.sort(opDatum);
     t.concepten.sort((a, b) => String(b.id).localeCompare(String(a.id)));
+    t.scout.sort((a, b) => b.week.localeCompare(a.week));
     fouten.push(...t.fouten);
   }
 

@@ -1,0 +1,52 @@
+// Het takenpaneel bij een concept: kopiëren, Gmail openen en "Ik heb hem verstuurd".
+// Staat op de kaart en in het scoutrapport. De app verstuurt nooit zelf iets.
+
+import { useState } from '../vendor/hooks.js';
+import { html } from './onderdelen.js';
+import { kopieer, veiligeUrl } from './util.js';
+import { gmailLink } from './concepten.js';
+
+export const KANAAL_KNOP = { contactformulier: 'Open formulier', formulier: 'Open formulier', 'dm-instagram': 'Open Instagram', 'dm-facebook': 'Open Facebook', 'dm-linkedin': 'Open LinkedIn' };
+
+export function ConceptTaak({ team, ctx, c, plekNaam, email = '', opMelding }) {
+  const [bezig, setBezig] = useState(false);
+  const [gekopieerd, setGekopieerd] = useState(null);
+  const kanaal = (c.kanaal || 'mail').toLowerCase();
+  const adres = kanaal === 'mail' ? (c.adres || email) : (veiligeUrl(c.adres) || '');
+  const link = kanaal !== 'mail' ? veiligeUrl(c.adres) : null;
+  const gmail = gmailLink(c);
+  const herinnering = c.soort === 'herinnering';
+
+  const kopie = async (tekst, wat) => {
+    const ok = await kopieer(tekst || '');
+    if (!ok) { ctx.toon('Kopiëren lukte niet. Selecteer de tekst zelf.', 'fout'); return; }
+    setGekopieerd(wat);
+    setTimeout(() => setGekopieerd((x) => (x === wat ? null : x)), 1800);
+  };
+
+  const verstuur = async () => {
+    setBezig(true);
+    try {
+      await ctx.schrijfPostvak(team.id, { soort: 'concept-status', op: c.pad, status: 'verstuurd' },
+        `Tom: verstuurd (${c.organisatie || plekNaam})`, [], `Opgeslagen. ${team.cfg.naam} zet de plek bij zijn volgende run op Wacht op antwoord.`);
+      opMelding?.(herinnering ? `Herinnering verstuurd. ${team.cfg.naam} laat deze plek nu rusten tot er antwoord komt.` : 'Verstuurd. De stand staat nu op Wacht op antwoord.');
+    } catch (e) {
+      /* de app toont de fout al */
+    } finally {
+      setBezig(false);
+    }
+  };
+
+  return html`<div class="pt">
+    ${c.reden ? html`<div class="kr-taakreden"><b>Waarom ${team.cfg.naam} deze koos:</b> ${c.reden}</div>` : null}
+    ${c.adres || c.onderwerp ? html`<div class="kr-taakmeta">${c.adres ? html`<div><b>Aan:</b> ${c.adres}</div>` : null}${c.onderwerp ? html`<div><b>Onderwerp:</b> ${c.onderwerp}</div>` : null}</div>` : null}
+    <div class="kr-taaktekst">${c.tekst}</div>
+    <div class="knoppen">
+      <button type="button" class="knop" onClick=${() => kopie(c.tekst, 'tekst')}>${gekopieerd === 'tekst' ? 'Gekopieerd' : 'Kopieer tekst'}</button>
+      ${adres ? html`<button type="button" class="knop" onClick=${() => kopie(adres, 'adres')}>${gekopieerd === 'adres' ? 'Gekopieerd' : 'Kopieer adres'}</button>` : null}
+      ${gmail ? html`<a class="knop" href=${gmail} target="_blank" rel="noopener noreferrer">Open in Gmail</a>` : null}
+      ${link ? html`<a class="knop" href=${link} target="_blank" rel="noopener noreferrer">${KANAAL_KNOP[kanaal] || 'Open link'}</a>` : null}
+      <button type="button" class="knop p" disabled=${bezig} onClick=${verstuur}>${herinnering ? 'Herinnering verstuurd' : 'Ik heb hem verstuurd'}</button>
+    </div>
+  </div>`;
+}

@@ -28,7 +28,7 @@ function leesRoute() {
   const delen = (location.hash || '#/').replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
   if (delen[0] === 't' && delen[1]) {
     if (delen[2] === 'k') return { pagina: 'team', team: delen[1], kanaal: delen[3] || null };
-    if (delen[2] === 'tab') return { pagina: 'team', team: delen[1], tab: delen[3] || null };
+    if (delen[2] === 'tab') return { pagina: 'team', team: delen[1], tab: delen[3] || null, sub: delen.slice(4) };
     if (delen[2] === 'achter') return { pagina: 'team', team: delen[1], achter: delen[3] || 'logboek' };
     return { pagina: 'team', team: delen[1] };
   }

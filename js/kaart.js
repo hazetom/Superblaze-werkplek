@@ -5,13 +5,14 @@ import { useState, useEffect, useMemo, useRef } from '../vendor/hooks.js';
 import { html, Md } from './onderdelen.js';
 import { reactiesOp } from './model.js';
 import { kopieer, veiligeUrl, volgendeRun, wanneer, datum } from './util.js';
-import { gmailLink } from './concepten.js';
 import {
   GROEPEN, GROEP, STAND_STATUS, KEUZE_KLEUR, TODO_KLEUR, WACHT_KLEUR, FAMILIES, ICOON, TIER, LIVE, LENZEN, SORTEREN,
   TODO_KORT, TODO_KOP, ALLE_FAMS, ALLE_TIERS, maakPlekken, basisOk, lensOk, sorteer, voortgang, nuSeizoen, soortNaam,
   sterren, getal, kmTekst, middenVan,
 } from './kaart-data.js';
 import { maakKaart, ZOOM_PINS } from './kaart-laag.js';
+import { ConceptTaak } from './plek-taak.js';
+import { scoutVan, weekNr } from './scout-data.js';
 
 const STAP = 24;
 const DAG = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
@@ -347,15 +348,11 @@ function Plek({ p, team, ctx, gesorteerd, run, sluit, kies, schrijfPlek }) {
   };
 
   const mail = c && (c.kanaal || 'mail') === 'mail' ? c.adres : p.email;
-  const conceptLink = c && (c.kanaal || 'mail') !== 'mail' ? veiligeUrl(c.adres) : null;
-  const gmail = c ? gmailLink(c) : null;
+  const scout = scoutVan(team, p.id);
   const verstuurd = p.concepten.find(({ s }) => ['verstuurd', 'aangepast verstuurd'].includes(s.status));
   // Een opdracht geef je bij een plek die nog niet benaderd is. Een gegeven opdracht blijft zichtbaar, zodat je hem kunt intrekken.
   const magOpdracht = (p.groep === 'open' && !todo) || !!p.opdracht;
 
-  const verstuur = () => doe(() => ctx.schrijfPostvak(team.id, { soort: 'concept-status', op: c.pad, status: 'verstuurd' },
-    `Tom: verstuurd (${c.organisatie || p.naam})`, [], 'Opgeslagen. Groovy zet de plek bij zijn volgende run op Wacht op antwoord.'),
-  todo.soort === 'herinnering' ? 'Herinnering verstuurd. Groovy laat deze plek nu rusten tot er antwoord komt.' : 'Verstuurd. De stand staat nu op Wacht op antwoord.');
   const geantwoord = () => doe(() => (todo.open && todo.bericht
     ? ctx.schrijfPostvak(team.id, { soort: 'antwoord', op: todo.bericht.id, tekst: 'Ik heb geantwoord.' }, `Tom: geantwoord (${p.naam})`)
     : schrijfPlek(p, 'stand', 'in gesprek', 'Tom heeft de reactie beantwoord.')), 'Beantwoord. Groovy houdt het gesprek in de gaten.');
@@ -396,17 +393,7 @@ function Plek({ p, team, ctx, gesorteerd, run, sluit, kies, schrijfPlek }) {
 
     ${todo ? html`<div class="kr-taak">
       <div class="kr-taakkop">${TODO_KOP[todo.soort]}</div>
-      ${c ? html`
-        ${c.reden ? html`<div class="kr-taakreden"><b>Waarom Groovy deze koos:</b> ${c.reden}</div>` : null}
-        ${c.adres || c.onderwerp ? html`<div class="kr-taakmeta">${c.adres ? html`<div><b>Aan:</b> ${c.adres}</div>` : null}${c.onderwerp ? html`<div><b>Onderwerp:</b> ${c.onderwerp}</div>` : null}</div>` : null}
-        <div class="kr-taaktekst">${c.tekst}</div>
-        <div class="knoppen">
-          <button type="button" class="knop" onClick=${() => kopie(c.tekst, 'tekst')}>${gekopieerd === 'tekst' ? 'Gekopieerd' : 'Kopieer tekst'}</button>
-          ${mail ? html`<button type="button" class="knop" onClick=${() => kopie(mail, 'mail')}>${gekopieerd === 'mail' ? 'Gekopieerd' : 'Kopieer mailadres'}</button>` : null}
-          ${gmail ? html`<a class="knop" href=${gmail} target="_blank" rel="noopener noreferrer">Open in Gmail</a>` : null}
-          ${conceptLink ? html`<a class="knop" href=${conceptLink} target="_blank" rel="noopener noreferrer">${c.kanaal === 'contactformulier' ? 'Open formulier' : 'Open profiel'}</a>` : null}
-          <button type="button" class="knop p" disabled=${bezig} onClick=${verstuur}>${todo.soort === 'herinnering' ? 'Herinnering verstuurd' : 'Ik heb hem verstuurd'}</button>
-        </div>` : html`
+      ${c ? html`<${ConceptTaak} team=${team} ctx=${ctx} c=${c} plekNaam=${p.naam} email=${p.email} opMelding=${setMelding} />` : html`
         ${todo.bericht ? html`<div class="kr-taaktekst md-in">${todo.bericht.titel ? html`<b>${todo.bericht.titel}</b>` : null}<${Md} tekst=${todo.bericht.tekst || ''} /></div>`
           : html`<div class="kr-taakreden">Groovy zette deze plek op gereageerd. Kijk in je mail of in #aanvragen wat er staat.</div>`}
         <div class="knoppen">
@@ -416,6 +403,7 @@ function Plek({ p, team, ctx, gesorteerd, run, sluit, kies, schrijfPlek }) {
     </div>` : null}
 
     ${p.keuze && !todo ? html`<div class="kr-keuze"><b>Keuze ${p.keuze.nummer} van Groovy deze week.</b> ${p.keuze.reden}</div>` : null}
+    ${scout ? html`<a class="kr-scoutlink" href=${scout.href}>Scoutrapport week ${weekNr(scout.week)}${scout.uitgelicht ? '' : ', ook gekozen'} ›</a>` : null}
 
     <div class="kr-blokje">
       ${magOpdracht ? html`<div class="kr-opdracht">
@@ -486,6 +474,7 @@ function Plek({ p, team, ctx, gesorteerd, run, sluit, kies, schrijfPlek }) {
 const ACTIE_TEKST = {
   benaderen: (a) => (String(a.waarde) === 'ingetrokken' ? 'Jij trok je vraag om een bericht in' : 'Jij vroeg Groovy een bericht te maken'),
   overslaan: (a) => (String(a.waarde) === 'ingetrokken' ? 'Jij liet Groovy deze plek weer kiezen' : 'Jij vroeg Groovy deze plek over te slaan'),
+  anders: (a) => (String(a.waarde) === 'ingetrokken' ? 'Jij trok je wens om het anders te doen in' : `Jij wilde het anders${a.tekst ? `: ${a.tekst}` : ''}`),
   stand: (a) => `Jij zette de stand op ${a.waarde}${a.tekst ? `: ${a.tekst}` : ''}`,
   notitie: (a) => `Notitie: ${a.tekst || ''}`,
 };
