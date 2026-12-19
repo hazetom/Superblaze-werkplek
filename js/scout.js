@@ -171,7 +171,7 @@ function Foto({ f, naam, reserve, i, klasse = '' }) {
   const tekst = (f && f.onderschrift) || reserve;
   if (!url || kapot) {
     const [bg, kleur] = tintVan(naam, i);
-    return html`<div class=${`sc-foto leeg ${klasse}`} style=${`background:${bg};color:${kleur}`}>${tekst ? html`<span>${tekst}</span>` : null}</div>`;
+    return html`<div class=${`sc-foto tint ${klasse}`} style=${`background:${bg};color:${kleur}`}>${tekst ? html`<span>${tekst}</span>` : null}</div>`;
   }
   return html`<figure class=${`sc-foto ${klasse}`}>
     <img src=${url} alt=${f.onderschrift || `Foto van ${naam}`} loading="lazy" decoding="async" referrerpolicy="no-referrer" onError=${() => setKapot(true)} />
@@ -183,7 +183,7 @@ function FotoStrook({ fotos, plek, naam, soort }) {
   const lijst = Array.isArray(fotos) ? fotos.filter((f) => f && f.url).slice(0, soort === 'kaart' ? 4 : 5) : [];
   const reserve = soortNaam(plek?.soort);
   if (!lijst.length) {
-    return html`<div class=${`sc-strook ${soort} leeg`}><${Foto} f=${null} naam=${naam} reserve=${reserve} i=${0} klasse="groot" /></div>`;
+    return html`<div class=${`sc-strook ${soort} geen`}><${Foto} f=${null} naam=${naam} reserve=${reserve} i=${0} klasse="groot" /></div>`;
   }
   return html`<div class=${`sc-strook ${soort} n${lijst.length}`}>
     ${lijst.map((f, i) => html`<${Foto} key=${f.url} f=${f} naam=${naam} reserve=${i ? '' : reserve} i=${i} klasse=${i === 0 ? 'groot' : ''} />`)}

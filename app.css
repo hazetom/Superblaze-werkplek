@@ -592,13 +592,13 @@ tr.totaal td { font-weight: 700; border-bottom: none; }
 .sc-strook { display: grid; gap: 4px; padding: 8px; }
 .sc-strook.kaart { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: 150px 90px; }
 .sc-strook.kaart .groot { grid-column: 1 / -1; border-radius: 16px 16px 6px 6px; }
-.sc-strook.kaart.n1, .sc-strook.kaart.leeg { grid-template-columns: 1fr; grid-template-rows: 200px; }
+.sc-strook.kaart.n1, .sc-strook.kaart.geen { grid-template-columns: 1fr; grid-template-rows: 200px; }
 .sc-strook.kaart.n2 { grid-template-columns: 1fr; }
 .sc-strook.kaart.n3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .sc-strook.pagina { padding: 0; gap: 6px; grid-template-columns: 2fr 1fr 1fr; grid-template-rows: 200px 200px; }
 .sc-strook.pagina .groot { grid-row: 1 / span 2; border-radius: 22px 6px 6px 22px; }
-.sc-strook.pagina.n1, .sc-strook.pagina.leeg { grid-template-columns: 1fr; grid-template-rows: 300px; }
-.sc-strook.pagina.n1 .groot, .sc-strook.pagina.leeg .groot { grid-row: auto; border-radius: 22px; }
+.sc-strook.pagina.n1, .sc-strook.pagina.geen { grid-template-columns: 1fr; grid-template-rows: 300px; }
+.sc-strook.pagina.n1 .groot, .sc-strook.pagina.geen .groot { grid-row: auto; border-radius: 22px; }
 .sc-strook.pagina.n2 { grid-template-columns: 2fr 1fr; }
 .sc-strook.pagina.n2 .sc-foto:not(.groot) { grid-row: 1 / span 2; }
 .sc-strook.pagina.n3 { grid-template-columns: 2fr 1fr; }
@@ -606,7 +606,7 @@ tr.totaal td { font-weight: 700; border-bottom: none; }
 .sc-foto { position: relative; margin: 0; min-width: 0; min-height: 0; overflow: hidden; border-radius: 6px; background: #E4E2DC; }
 .sc-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .sc-foto figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 10px 7px; font-size: 12px; font-weight: 600; color: #FFF; background: linear-gradient(transparent, rgba(0, 0, 0, 0.55)); }
-.sc-foto.leeg { width: 100%; height: 100%; display: flex; align-items: flex-end; padding: 8px 10px; font-size: 12px; font-weight: 600; }
+.sc-foto.tint { width: 100%; height: 100%; display: flex; align-items: flex-end; padding: 8px 10px; font-size: 12px; font-weight: 600; }
 
 /* keuze */
 .sc-keuze { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
@@ -693,7 +693,7 @@ tr.totaal td { font-weight: 700; border-bottom: none; }
   .sc-strook.pagina { grid-template-columns: 1fr 1fr; grid-template-rows: 220px 110px; margin: 0 -14px; }
   .sc-strook.pagina .groot { grid-column: 1 / -1; grid-row: auto; border-radius: 0; }
   .sc-strook.pagina > .sc-foto:nth-child(n+4) { display: none; }
-  .sc-strook.pagina.n1, .sc-strook.pagina.leeg { grid-template-rows: 220px; }
+  .sc-strook.pagina.n1, .sc-strook.pagina.geen { grid-template-rows: 220px; }
   .sc-strook.pagina.n2 .sc-foto:not(.groot) { grid-row: auto; grid-column: 1 / -1; }
   .sc-strook.pagina.n4 > :last-child { grid-column: auto; }
   .sc-balk .sc-pijlen { margin-left: 0; width: 100%; }
