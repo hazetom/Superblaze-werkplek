@@ -113,7 +113,8 @@ function AntwoordForm({ team, b, ctx }) {
   const [keuze, setKeuze] = useState(null);
   const [tekst, setTekst] = useState('');
   const [bezig, setBezig] = useState(false);
-  const kan = (opties.length ? keuze : tekst.trim()) && !bezig;
+  // Een eigen antwoord mag ook zonder een van de knoppen.
+  const kan = (keuze || tekst.trim()) && !bezig;
   const stuur = async () => {
     if (!kan) return;
     setBezig(true);
@@ -126,10 +127,10 @@ function AntwoordForm({ team, b, ctx }) {
   };
   return html`<div class="antwoord-form">
     ${opties.length ? html`<div class="opties" role="group" aria-label="Kies een optie">
-      ${opties.map((o) => html`<button type="button" class=${'knop' + (keuze === o.id ? ' p' : '')} aria-pressed=${keuze === o.id} onClick=${() => setKeuze(o.id)}>${o.label}</button>`)}
+      ${opties.map((o) => html`<button type="button" class=${'knop' + (keuze === o.id ? ' p' : '')} aria-pressed=${keuze === o.id} onClick=${() => setKeuze(keuze === o.id ? null : o.id)}>${o.label}</button>`)}
     </div>` : null}
-    <textarea rows="2" placeholder=${opties.length ? 'Toelichting, mag leeg' : 'Je antwoord'} value=${tekst} onInput=${(e) => setTekst(e.target.value)}></textarea>
-    <div class="knoppen"><button type="button" class="knop p" disabled=${!kan} onClick=${stuur}>${bezig ? 'Bezig...' : opties.length ? 'Verstuur je keuze' : 'Verstuur antwoord'}</button></div>
+    <textarea rows="2" placeholder=${opties.length ? 'Kies hierboven, of schrijf je eigen antwoord' : 'Je antwoord'} value=${tekst} onInput=${(e) => setTekst(e.target.value)}></textarea>
+    <div class="knoppen"><button type="button" class="knop p" disabled=${!kan} onClick=${stuur}>${bezig ? 'Bezig...' : keuze ? 'Verstuur je keuze' : 'Verstuur antwoord'}</button></div>
   </div>`;
 }
 
