@@ -307,6 +307,8 @@ try {
   if (await page.locator('.sc-rij').count() !== 1) fouten.push('Scoutrapport: niet 1 plek bij Ook gekozen');
   sub('foto die niet laadt');
   await page.locator('.sc-foto.tint', { hasText: 'Proeffoto die niet laadt' }).waitFor({ timeout: 10000 });
+  sub('Nu uitvoeren onderaan');
+  await page.locator('.sc-uitvoeren').waitFor({ timeout: 5000 });
   await foto(page, 'scoutrapport');
   const kaart1 = page.locator('.sc-kaart').nth(0);
   // Het concept van plek-2 is op de kaart al als verstuurd gemarkeerd: dat toont het rapport ook.

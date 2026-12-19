@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from '../vendor/hooks.js';
 import { html, Bericht, Md, Teller, Leeg } from './onderdelen.js';
 import { Avatar } from './avatars.js';
-import { openItems, openPerKanaal, kanaalBerichten, logRegels, snelleLijn, viaGithub } from './model.js';
+import { openItems, openPerKanaal, kanaalBerichten, logRegels, snelleLijn, viaGithub, kanExtraRun, extraRunVandaag } from './model.js';
 import { wanneer, volgendeRun, ritmeTekst, veiligeUrl, runTijd, MAX_BIJLAGE, grootte, zelfdeDag, datum } from './util.js';
 import { Concepten } from './concepten.js';
 import { Tab, TAB_NAAM } from './tabs.js';
@@ -118,11 +118,10 @@ function NuAanDeSlag({ team, ctx }) {
     const t = setTimeout(() => setZeker(false), 6000);
     return () => clearTimeout(t);
   }, [zeker]);
-  if (c.status !== 'actief' || team.id === 'bouwer' || !(c.taak || viaGithub(ctx.model).snelle_lijn)) return null;
-  const nu = new Date();
-  const vandaag = team.postvak.filter((p) => p.soort === 'start' && datum(p.datum) && zelfdeDag(datum(p.datum), nu));
-  if (vandaag.length) {
-    return html`<div class="nu-start-klaar">Extra run gevraagd ${wanneer(vandaag[0].datum)}. Morgen kan het weer.</div>`;
+  if (!kanExtraRun(team, ctx.model)) return null;
+  const vandaag = extraRunVandaag(team);
+  if (vandaag) {
+    return html`<div class="nu-start-klaar">Extra run gevraagd ${wanneer(vandaag.datum)}. Morgen kan het weer.</div>`;
   }
   const druk = async () => {
     if (!zeker) { setZeker(true); return; }

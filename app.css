@@ -702,3 +702,19 @@ tr.totaal td { font-weight: 700; border-bottom: none; }
   .sc-dl dd { margin-bottom: 8px; }
   .kr-taaktekst { max-height: none; }
 }
+
+/* Scoutrapport: Nu uitvoeren onderaan de week */
+.knop.groen { background: #1E8E3E; border-color: #1E8E3E; color: #FFFFFF; font-weight: 700; }
+.knop.groen:hover:not(:disabled) { background: #187533; border-color: #187533; }
+.sc-uitvoeren { margin-top: 24px; display: flex; align-items: center; gap: 16px 24px; padding: 18px 20px; border-radius: 22px; background: #EAF6EE; border: 1px solid #CDE9D6; }
+.sc-uitvoeren-tekst { flex: 1 1 320px; min-width: 0; }
+.sc-uitvoeren-tekst .sc-h2 { margin: 0 0 4px; }
+.sc-uitvoeren-tekst p { margin: 0 0 4px; }
+.sc-uitvoeren-knop { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.sc-uitvoeren-knop .knop { min-width: 200px; min-height: 48px; font-size: 16px; }
+.sc-wanneer { margin-top: 4px; }
+@media (max-width: 760px) {
+  .sc-uitvoeren { flex-direction: column; align-items: stretch; }
+  .sc-uitvoeren-tekst { flex: none; }
+  .sc-uitvoeren-knop .knop { width: 100%; }
+}

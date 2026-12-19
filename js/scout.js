@@ -5,8 +5,8 @@ import { useState, useMemo, useEffect, useRef } from '../vendor/hooks.js';
 import { html, Leeg } from './onderdelen.js';
 import { maakPlekken, soortNaam, kmTekst } from './kaart-data.js';
 import { ConceptTaak } from './plek-taak.js';
-import { veiligeUrl, volgendeRun, dagNaam, datum, langeDatum } from './util.js';
-import { conceptStatus, CONCEPT_KLAAR } from './model.js';
+import { veiligeUrl, volgendeRun, dagNaam, datum, langeDatum, runTijd, wanneer } from './util.js';
+import { conceptStatus, CONCEPT_KLAAR, kanExtraRun, extraRunVandaag } from './model.js';
 import { KANAAL, segmentVan, TINTEN, conceptVan, keuzeVan, telKanalen, lijstVan, weekNr } from './scout-data.js';
 
 const hoofd = (t) => (t ? String(t)[0].toUpperCase() + String(t).slice(1) : t);
@@ -92,7 +92,65 @@ function WeekPagina({ team, ctx, rapport, rapporten, plekken, uitgelicht }) {
         <div class="sc-blok"><p>${rapport.hoe_ik_koos}</p></div>
       </section>` : null}
     </div>
+
+    <${NuUitvoeren} team=${team} ctx=${ctx} rapport=${rapport} plekken=${plekken} uitgelicht=${uitgelicht} overig=${overig} />
   </div>`;
+}
+
+// Onderaan de week: hoeveel keuzes op het team wachten, en een extra run om ze nu op te laten pakken.
+// Het is dezelfde extra run als "Nu aan de slag" (soort start in het postvak), dus ook hooguit één per dag.
+function NuUitvoeren({ team, ctx, rapport, plekken, uitgelicht, overig }) {
+  const [zeker, setZeker] = useState(false);
+  const [bezig, setBezig] = useState(false);
+  useEffect(() => {
+    if (!zeker) return undefined;
+    const t = setTimeout(() => setZeker(false), 6000);
+    return () => clearTimeout(t);
+  }, [zeker]);
+  const naam = team.cfg.naam;
+  const open = [...uitgelicht, ...overig].filter((x) => {
+    const k = keuzeVan(team, plekken.get(x.id), rapport, conceptVan(team, x.concept));
+    return k && k.wacht;
+  }).length;
+  const kan = kanExtraRun(team, ctx.model);
+  const start = extraRunVandaag(team);
+  const bezigMetRun = start && !team.verwerkt?.[start.id];
+  const run = team.cfg.status === 'actief' ? volgendeRun(team.cfg.ritme) : null;
+  const volgende = `de volgende run${run ? `, ${runTijd(run)}` : ''}`;
+  const geenConcepten = uitgelicht.length > 0 && uitgelicht.every((u) => !u.concept);
+
+  let uitleg;
+  if (bezigMetRun) uitleg = `${naam} is aan de slag met een extra run, gevraagd ${wanneer(start.datum)}. Wat je daarna nog kiest, pakt hij op bij ${volgende}.`;
+  else if (start) uitleg = `De extra run van vandaag is al gedaan. Nieuwe keuzes pakt ${naam} op bij ${volgende}. Morgen kan Nu uitvoeren weer.`;
+  else if (open) uitleg = `${naam} pakt ${open === 1 ? 'hem' : 'ze'} op bij ${volgende}.${kan ? ' Kan het niet wachten? Nu uitvoeren zet hem binnen een paar minuten aan het werk.' : ''}`;
+  else uitleg = `Kies bij de plekken hierboven Doen, Anders of Overslaan.${kan ? ` Daarna zet je ${naam} hier meteen aan het werk.` : ''}`;
+
+  const druk = async () => {
+    if (!zeker) { setZeker(true); return; }
+    setBezig(true);
+    try {
+      await ctx.schrijfPostvak(team.id,
+        { soort: 'start', tekst: `Tom drukte op Nu uitvoeren in het scoutrapport van week ${weekNr(rapport.week)}, met ${open} ${open === 1 ? 'keuze' : 'keuzes'}.` },
+        `Tom: Nu uitvoeren (scoutrapport ${rapport.week})`, [], `Gevraagd. ${naam} start binnen een paar minuten.`);
+    } catch (e) {
+      /* de melding staat al op het scherm */
+    } finally {
+      setBezig(false);
+      setZeker(false);
+    }
+  };
+
+  return html`<section class="sc-uitvoeren" aria-label="Nu uitvoeren">
+    <div class="sc-uitvoeren-tekst">
+      <h2 class="sc-h2">${open ? `${open} ${open === 1 ? 'keuze wacht' : 'keuzes wachten'} op ${naam}` : bezigMetRun ? `${naam} is aan de slag` : 'Nog geen keuzes'}</h2>
+      <p>${uitleg}</p>
+      ${geenConcepten ? html`<p class="sc-sub">In dit rapport staan nog geen concepten. Doen zet een plek bovenaan bij ${naam}; het bericht zelf komt pas als hij weer concepten schrijft (zie de inleiding).</p>` : null}
+    </div>
+    ${kan && !start ? html`<div class="sc-uitvoeren-knop">
+      <button type="button" class="knop groen" disabled=${bezig || !open} onClick=${druk}>${bezig ? 'Bezig…' : zeker ? 'Zeker? Druk nog een keer' : 'Nu uitvoeren'}</button>
+      <div class="sc-sub">Een extra run, hooguit één per dag.</div>
+    </div>` : null}
+  </section>`;
 }
 
 function Pillen({ p, u, lang }) {
@@ -200,6 +258,16 @@ const KEUZE_TEKST = {
   anders: (k) => `Je wilt het anders${k.tekst ? `: "${k.tekst}"` : '.'}`,
 };
 
+// Wanneer het team een keuze oppakt: in de extra run die nu loopt, of in de volgende.
+function wanneerOpgepakt(team, ctx) {
+  const naam = team.cfg.naam;
+  const start = extraRunVandaag(team);
+  if (start && !team.verwerkt?.[start.id]) return `${naam} is nu aan de slag met een extra run.`;
+  const run = team.cfg.status === 'actief' ? volgendeRun(team.cfg.ritme) : null;
+  const eerder = kanExtraRun(team, ctx.model) && !start ? ', of eerder met Nu uitvoeren onderaan het rapport' : '';
+  return `${naam} pakt dit op bij de volgende run${run ? `, ${runTijd(run)}` : ''}${eerder}.`;
+}
+
 function Keuze({ team, ctx, rapport, u, p, naam, hele, groot, opDoen }) {
   const [paneel, setPaneel] = useState(null); // 'doen' | 'anders'
   const [tekst, setTekst] = useState('');
@@ -238,7 +306,8 @@ function Keuze({ team, ctx, rapport, u, p, naam, hele, groot, opDoen }) {
   if (toonKeuze) {
     const magTerug = ['benaderen', 'anders', 'overslaan'].includes(k.soort) && k.entry;
     return html`<div class=${'sc-gekozen' + (groot ? ' groot' : '')} role="status">
-      <div><b>${KEUZE_TEKST[k.soort](k)}</b>${k.wacht ? html` <span class="kr-wacht">wacht op ${team.cfg.naam}</span>` : null}</div>
+      <div><b>${KEUZE_TEKST[k.soort](k)}</b>${k.wacht ? html` <span class="kr-wacht">wacht op ${team.cfg.naam}</span>
+        <div class="sc-sub sc-wanneer">${wanneerOpgepakt(team, ctx)}</div>` : null}</div>
       <div class="sc-gekozen-knoppen">
         ${magTerug ? html`<button type="button" class="sc-link" disabled=${bezig} onClick=${() => schrijf(k.soort, { waarde: 'ingetrokken' })}>Ongedaan</button>` : null}
         ${hele ? html`<a class="sc-link sc-hele" href=${hele}>Hele rapport</a>` : null}

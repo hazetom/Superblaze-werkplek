@@ -1,7 +1,7 @@
 // Leest de datarepo in en maakt er één overzicht van.
 // GitHub is de enige bron. De app onthoudt alleen bestanden die al eens zijn opgehaald.
 
-import { parseJSON, parseFrontmatter, parseCSV, datum, beginVanWeek } from './util.js';
+import { parseJSON, parseFrontmatter, parseCSV, datum, beginVanWeek, zelfdeDag } from './util.js';
 
 const CACHE = 'sb:blob:';
 
@@ -189,6 +189,17 @@ export const SNEL = ['bericht', 'antwoord', 'reactie'];
 
 export function viaGithub(model) {
   return { snelle_lijn: false, vaste_runs: false, per_dag: 20, minuten_per_maand: 2000, ...(model?.bedrijf?.via_github || {}) };
+}
+
+// Een extra run ("Nu aan de slag", in het scoutrapport "Nu uitvoeren"): kan het voor dit team?
+export function kanExtraRun(team, model) {
+  const c = team.cfg;
+  return c.status === 'actief' && team.id !== 'bouwer' && Boolean(c.taak || viaGithub(model).snelle_lijn);
+}
+
+// De extra run die Tom vandaag al vroeg, of null. Hooguit één per dag.
+export function extraRunVandaag(team, nu = new Date()) {
+  return team.postvak.find((p) => p.soort === 'start' && datum(p.datum) && zelfdeDag(datum(p.datum), nu)) || null;
 }
 
 // Hoeveel berichten Tom vandaag via de snelle lijn aan dit team stuurde.
