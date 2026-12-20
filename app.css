@@ -718,3 +718,27 @@ tr.totaal td { font-weight: 700; border-bottom: none; }
   .sc-uitvoeren-tekst { flex: none; }
   .sc-uitvoeren-knop .knop { width: 100%; }
 }
+
+/* Iris: weekrapport, backlog en wijzigingen */
+.wr { display: flex; flex-direction: column; gap: 12px; }
+.wr-kop { display: flex; flex-direction: column; gap: 4px; }
+.wr-pil { align-self: flex-start; font-size: 12px; font-weight: 700; color: var(--tekst); border-radius: 999px; padding: 3px 10px; }
+.wr-titel { font-size: 20px; line-height: 1.25; margin: 4px 0 0; letter-spacing: -0.01em; }
+.wr-tegels { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.wr-tegel { border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wr-tegel.hoofd { outline: 2px solid var(--tekst); outline-offset: -2px; }
+.wr-label { font-size: 13px; font-weight: 700; color: var(--tekst-2); }
+.wr-getal { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; }
+.wr-lijn { display: block; margin-top: 6px; max-width: 100%; height: 36px; }
+.leeg-lijn { font-size: 12px; color: var(--tekst-3); line-height: 36px; }
+.wr-verschil { font-size: 12px; color: var(--tekst-2); }
+.wr-tekst, .sd-tekst { border-radius: 16px; padding: 14px 16px; }
+.wr-tekst .md, .sd-tekst .md { font-size: 15px; }
+.wr-tekst .md h2, .sd-tekst .md h2 { font-size: 16px; margin-top: 14px; }
+.sd-tekst .md table, .wr-tekst .md table { display: block; overflow-x: auto; max-width: 100%; }
+.wr-nav { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wr-nav select { min-height: 40px; border-radius: 12px; border: 1px solid var(--lijn); padding: 0 10px; font: inherit; font-size: 14px; max-width: 100%; background: #FFF; }
+.sd { display: flex; flex-direction: column; gap: 10px; }
+.sd-voet { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.sd-knoppen { display: flex; gap: 8px; }
+.ingetrokken { margin-top: 8px; font-size: 13px; color: var(--tekst-2); background: rgba(118, 118, 128, 0.10); border-radius: 10px; padding: 8px 10px; }

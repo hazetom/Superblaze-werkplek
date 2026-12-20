@@ -1,4 +1,5 @@
-// Tabbladen naast de kanalen: kaart, scoutrapport, pijplijn, contacten, cijfers en de taart.
+// Tabbladen naast de kanalen: kaart, scoutrapport, pijplijn, contacten, cijfers, de taart,
+// en bij Iris het weekrapport, de backlog en de wijzigingen.
 
 import { useState } from '../vendor/hooks.js';
 import { html, Leeg } from './onderdelen.js';
@@ -7,8 +8,9 @@ import { runsDezeWeek, laatsteRun, verbruik } from './model.js';
 import { wanneer, veiligeUrl } from './util.js';
 import { Kaart } from './kaart.js';
 import { Scoutrapport } from './scout.js';
+import { Weekrapport, SiteDoc } from './iris.js';
 
-export const TAB_NAAM = { kaart: 'Kaart', scoutrapport: 'Scoutrapport', pijplijn: 'Pijplijn', contacten: 'Contacten', taart: 'Taart', cijfers: 'Cijfers', contentkalender: 'Contentkalender' };
+export const TAB_NAAM = { kaart: 'Kaart', scoutrapport: 'Scoutrapport', pijplijn: 'Pijplijn', contacten: 'Contacten', taart: 'Taart', cijfers: 'Cijfers', contentkalender: 'Contentkalender', weekrapport: 'Weekrapport', backlog: 'Backlog', wijzigingen: 'Wijzigingen' };
 
 const STAPPEN = [
   ['gevonden', 'Gevonden'], ['onderzocht', 'Onderzocht'], ['benaderd', 'Benaderd'], ['herinnerd', 'Herinnerd'],
@@ -24,6 +26,8 @@ export function Tab({ naam, team, ctx }) {
   else if (naam === 'contacten') inhoud = html`<${Contacten} team=${team} />`;
   else if (naam === 'taart') inhoud = html`<${Taart} ctx=${ctx} />`;
   else if (naam === 'cijfers') inhoud = html`<${Cijfers} team=${team} />`;
+  else if (naam === 'weekrapport') inhoud = html`<${Weekrapport} team=${team} ctx=${ctx} />`;
+  else if (naam === 'backlog' || naam === 'wijzigingen') inhoud = html`<${SiteDoc} key=${naam} naam=${naam} />`;
   else inhoud = html`<${Leeg} titel="Komt later" tekst=${team.cfg.status === 'wacht' ? 'Dit tabblad komt zodra het team draait.' : 'Dit tabblad is nog niet gebouwd.'} />`;
   return html`<main class="kanaal glas">
     <div class="kanaal-kop">

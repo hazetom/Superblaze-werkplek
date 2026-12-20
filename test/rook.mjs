@@ -53,6 +53,7 @@ const bestanden = new Map(Object.entries({
     teams: [
       { id: 'groovy', naam: 'Groovy', project: 'Groove 21', rolTekst: 'Groovy zoekt optredens', kleur: '#D9661F', gloed: '#FFCBA4', status: 'actief', statustekst: '', model: 'Sonnet', ritme: [{ dag: 'wo', tijd: '23:12' }], taart: 5, link: null, kanalen: ['updates', 'vragen', 'besluiten', 'te-versturen'], tabs: ['kaart', 'scoutrapport', 'pijplijn', 'contacten'] },
       { id: 'coda', naam: 'Coda', project: 'Tom Haze', rolTekst: 'Coda zoekt kansen', kleur: '#B76E5B', gloed: '#F2C4B5', status: 'actief', statustekst: '', model: 'Opus', ritme: [{ dag: 'ma', tijd: '23:14' }, { dag: 'do', tijd: '23:14' }], taart: 25, link: null, kanalen: ['updates', 'te-versturen'], tabs: ['pijplijn', 'contacten', 'cijfers'] },
+      { id: 'iris', naam: 'Iris', project: 'ParfumPicker', rolTekst: 'Iris runt ParfumPicker', kleur: '#6C4CF1', gloed: '#C7A8FF', status: 'actief', statustekst: '', model: 'Opus', ritme: [{ dag: 'zo', tijd: '06:47', soort: 'dagcheck' }, { dag: 'ma', tijd: '06:47', soort: 'dagcheck' }, { dag: 'za', tijd: '20:07', soort: 'weekrun' }], taart: 35, link: null, kanalen: ['updates', 'besluiten', 'cijfers'], tabs: ['weekrapport', 'backlog', 'wijzigingen', 'cijfers'] },
       { id: 'max', naam: 'Max', project: 'Hoofdkantoor', rolTekst: 'Max houdt het geheel bij', kleur: '#3A3A3C', gloed: '#D1D1D6', status: 'actief', statustekst: '', model: 'Sonnet', ritme: [{ dag: 'zo', tijd: '07:30' }], taart: 3, link: null, kanalen: ['weekrapport', 'systeem'], tabs: ['taart'] },
       { id: 'bouwer', naam: 'Bouwer', project: 'Werkplek en systeem', rolTekst: 'De bouwer verbetert de werkplek', kleur: '#4A6382', gloed: '#C9D6E6', status: 'actief', statustekst: 'Op afroep, via #bouwen', model: 'Opus', ritme: [], taart: 0, link: null, kanalen: ['bouwen'], tabs: [] },
     ],
@@ -63,6 +64,13 @@ const bestanden = new Map(Object.entries({
   'teams/groovy/berichten/2026-01-01T1200-groovy-1.json': JSON.stringify({ id: '2026-01-01T1200-groovy-1', team: 'groovy', kanaal: 'vragen', soort: 'vraag', datum: iso(gisteren), titel: 'Proefvraag', tekst: 'Klopt dit?', wacht_op_tom: true }),
   'teams/groovy/te-versturen/2099-01-01-proef.md': '---\nid: 2099-01-01-proef\naan: Secretariaat\norganisatie: Proef\nkanaal: mail\nadres: info@voorbeeld.nl\nbron: https://voorbeeld.nl\nonderwerp: Proef\nsoort: eerste\ncontact: plek-2\nstatus: klaar\ngmail_account: proef@gmail.com\ngmail_concept: 18c2f5a3b4d6e7f8\n---\nHoi,\n\nProef.\n',
   'teams/max/stand.md': '# Stand van Max\n',
+  // Iris: twee weekrapporten (één cijfer ontbreekt), een besluit dat ze introk en een dat nog open staat.
+  'teams/iris/stand.md': '# Stand van Iris\n',
+  'teams/iris/weekrapport/2026-W51.md': '---\nweek: 2026-W51\ndatum: 2026-12-19T21:00:00+01:00\ntitel: Eerste week\nbezoekers: 80\nkeuzehulp_start: 25\nkeuzehulp_uitslag: 12.5\nkliks_per_100: 3\ncommissie_per_100:\n---\n## Wat ik deed\n\nDe start.\n',
+  'teams/iris/weekrapport/2026-W52.md': '---\nweek: 2026-W52\ndatum: 2026-12-26T21:40:00+01:00\ntitel: Meer mensen halen de uitslag\nbezoekers: 132\nkeuzehulp_start: 31\nkeuzehulp_uitslag: 18\nkliks_per_100: 4.2\ncommissie_per_100:\n---\n## Wat ik deed en waarom\n\nProeftekst van week 52.\n\n| Plek | Kliks |\n| --- | --- |\n| uitslag-1 | 4 |\n',
+  'teams/iris/berichten/2026-12-18T2203-iris-1.json': JSON.stringify({ id: '2026-12-18T2203-iris-1', team: 'iris', kanaal: 'besluiten', soort: 'besluit', datum: '2026-12-18T22:03:53+01:00', titel: 'Oude keuring', tekst: 'Mag deze gids live?', opties: [{ id: 'a', label: 'Ja' }], als_je_niets_doet: 'Ik wacht.', wacht_op_tom: true }),
+  'teams/iris/berichten/2026-12-18T2204-iris-2.json': JSON.stringify({ id: '2026-12-18T2204-iris-2', team: 'iris', kanaal: 'besluiten', soort: 'besluit', datum: '2026-12-18T22:04:53+01:00', titel: 'Nog open besluit', tekst: 'Mag dit?', opties: [{ id: 'a', label: 'Ja' }], als_je_niets_doet: 'Ik wacht.', wacht_op_tom: true }),
+  'teams/iris/berichten/2026-12-20T1300-iris-1.json': JSON.stringify({ id: '2026-12-20T1300-iris-1', team: 'iris', kanaal: 'besluiten', soort: 'update', datum: '2026-12-20T13:00:00+01:00', titel: 'De keuring vervalt', tekst: 'Ik zet het zelf live.', trekt_in: ['2026-12-18T2203-iris-1'] }),
   // Coda: cijfers per spoor, segment en variant. Eén segment raakt de stopregel (15 zonder antwoord).
   'teams/coda/stand.md': '# Stand van Coda\n',
   'teams/coda/cijfers.json': JSON.stringify({
@@ -182,9 +190,15 @@ try {
   // De ondergrond van de kaart komt in de test nergens vandaan: zo testen we ook wat je dan ziet.
   await context.route('https://service.pdok.nl/**', (r) => r.abort());
   await context.route('https://voorbeeld.invalid/**', (r) => r.abort());
+  // De siterepo van ParfumPicker: de backlog staat er, de wijzigingen nog niet.
+  await context.route('https://raw.githubusercontent.com/**', (route) => {
+    const u = new URL(route.request().url());
+    if (u.pathname.endsWith('/docs/backlog.md')) return route.fulfill({ status: 200, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: '# Backlog\n\n| # | Idee | Impact | Zekerheid | Moeite |\n| --- | --- | --- | --- | --- |\n| 1 | Proefidee voor Valentijn | 5 | 4 | 2 |\n' });
+    return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '404: Not Found' });
+  });
   const page = await context.newPage();
   page.on('pageerror', (e) => fouten.push(`fout in de pagina: ${e.message}`));
-  page.on('console', (m) => { if (m.type() === 'error' && !/^https:\/\/(service\.pdok\.nl|voorbeeld\.invalid)\//.test(m.location().url)) fouten.push(`console: ${m.text()}`); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/^https:\/\/(service\.pdok\.nl|voorbeeld\.invalid|raw\.githubusercontent\.com)\//.test(m.location().url)) fouten.push(`console: ${m.text()}`); });
 
   stap = 'Home';
   await page.goto(`${basis}/#/`);
@@ -343,6 +357,38 @@ try {
   await foto(page, 'scoutrapport-telefoon');
   await page.setViewportSize({ width: 1280, height: 860 });
 
+  stap = 'Iris: weekrapport';
+  await page.goto(`${basis}/#/t/iris/tab/weekrapport`);
+  await page.getByText('Weekrapport week 52').waitFor({ timeout: 10000 });
+  await page.getByText('Proeftekst van week 52').waitFor({ timeout: 5000 });
+  if (await page.locator('.wr-tegel').count() !== 5) fouten.push('Weekrapport: niet 5 tegels');
+  if (await page.locator('.wr-tegel svg.wr-lijn').count() !== 4) fouten.push(`Weekrapport: niet 4 grafiekjes (commissie heeft geen cijfers): ${await page.locator('.wr-tegel svg.wr-lijn').count()}`);
+  if (!(await page.locator('.wr-tegel.hoofd .wr-getal').textContent()).includes('4,2')) fouten.push('Weekrapport: het hoofdcijfer toont geen 4,2');
+  await page.getByText('+52 op vorige week').waitFor({ timeout: 5000 });
+  await foto(page, 'iris-weekrapport');
+  await page.getByText('‹ Week 51').click();
+  await page.getByText('Eerste week').waitFor({ timeout: 5000 });
+  if (await page.locator('.wr-tegel svg.wr-lijn').count() !== 0) fouten.push('Weekrapport week 51: een grafiekje bij één week');
+  await page.setViewportSize({ width: 412, height: 860 });
+  await page.goto(`${basis}/#/t/iris/tab/weekrapport/2026-W52`);
+  await page.getByText('Proeftekst van week 52').waitFor({ timeout: 5000 });
+  if (await page.evaluate(() => document.documentElement.scrollWidth) > 412) fouten.push('Weekrapport: op de telefoon is de pagina breder dan het scherm');
+  await foto(page, 'iris-weekrapport-telefoon');
+  await page.setViewportSize({ width: 1280, height: 860 });
+
+  stap = 'Iris: backlog en wijzigingen';
+  await page.goto(`${basis}/#/t/iris/tab/backlog`);
+  await page.getByText('Proefidee voor Valentijn').waitFor({ timeout: 10000 });
+  await foto(page, 'iris-backlog');
+  await page.goto(`${basis}/#/t/iris/tab/wijzigingen`);
+  await page.getByText('Nog geen wijzigingen').waitFor({ timeout: 10000 });
+
+  stap = 'Iris: ingetrokken besluit';
+  await page.goto(`${basis}/#/t/iris/k/besluiten`);
+  await page.getByText('Niet meer nodig: Iris trok dit in').waitFor({ timeout: 10000 });
+  if (await page.locator('.antwoord-form').count() !== 1) fouten.push(`Iris: niet precies 1 open besluit met knoppen (${await page.locator('.antwoord-form').count()})`);
+  await foto(page, 'iris-besluiten');
+
   stap = '#bouwen';
   await page.goto(`${basis}/#/t/bouwer/k/bouwen`);
   await page.getByPlaceholder('Bericht aan Bouwer in #bouwen').waitFor({ timeout: 10000 });
@@ -366,4 +412,4 @@ if (fouten.length) {
   for (const f of fouten) console.error(`- ${f}`);
   process.exit(1);
 }
-console.log('Rooktest geslaagd: Home, een kanaal, een bericht met snel antwoord, concepten, Pijplijn, Contacten, Cijfers, de Kaart (ook op de telefoon), het Scoutrapport, #bouwen en Instellingen werken.');
+console.log('Rooktest geslaagd: Home, een kanaal, een bericht met snel antwoord, concepten, Pijplijn, Contacten, Cijfers, de Kaart (ook op de telefoon), het Scoutrapport, het Weekrapport, de Backlog en Wijzigingen van Iris, een ingetrokken besluit, #bouwen en Instellingen werken.');

@@ -13,6 +13,8 @@ const RELEVANT = [
   /^teams\/[a-z0-9-]+\/(berichten|postvak)\/[^/]+\.json$/,
   // Het scoutrapport van Groovy: één bestand per week.
   /^teams\/[a-z0-9-]+\/scout\/\d{4}-W\d{2}\.json$/,
+  // Het weekrapport van Iris: één bestand per week.
+  /^teams\/[a-z0-9-]+\/weekrapport\/\d{4}-W\d{2}\.md$/,
   /^teams\/[a-z0-9-]+\/te-versturen\/[^/]+\.md$/,
 ];
 
@@ -83,7 +85,7 @@ export function bouwModel(teksten, shas = {}) {
     teams[cfg.id] = {
       id: cfg.id, cfg, stand: '', logboek: '', besluiten: '', cijfers: null, verwerkt: {},
       berichten: [], postvak: [], concepten: [], contacten: [], fouten: [],
-      geo: null, centrum: null, vlekken: null, keuze: null, scout: [],
+      geo: null, centrum: null, vlekken: null, keuze: null, scout: [], weekrapporten: [],
     };
   }
 
@@ -108,6 +110,11 @@ export function bouwModel(teksten, shas = {}) {
       if (!r || typeof r !== 'object') team.fouten.push(`${pad}: geen geldig scoutrapport`);
       else team.scout.push({ ...r, week, pad });
     }
+    else if (rest.startsWith('weekrapport/')) {
+      const { meta, body } = parseFrontmatter(tekst);
+      const week = rest.slice('weekrapport/'.length).replace(/\.md$/, '');
+      team.weekrapporten.push({ ...meta, week, tekst: body, pad });
+    }
     else if (rest.startsWith('berichten/')) {
       const b = parseJSON(tekst);
       const fout = controleerBericht(b);
@@ -130,6 +137,7 @@ export function bouwModel(teksten, shas = {}) {
     t.postvak.sort(opDatum);
     t.concepten.sort((a, b) => String(b.id).localeCompare(String(a.id)));
     t.scout.sort((a, b) => b.week.localeCompare(a.week));
+    t.weekrapporten.sort((a, b) => b.week.localeCompare(a.week));
     fouten.push(...t.fouten);
   }
 
@@ -171,8 +179,13 @@ export function wachtOpTom(b) {
   return (b.soort === 'besluit' || b.soort === 'vraag') && b.wacht_op_tom !== false;
 }
 
+// Het latere bericht waarmee het team dit besluit of deze vraag introk (trekt_in), of null.
+export function ingetrokkenDoor(team, berichtId) {
+  return team.berichten.find((b) => Array.isArray(b.trekt_in) && b.trekt_in.includes(berichtId) && b.id !== berichtId) || null;
+}
+
 export function openItems(team) {
-  const vragen = team.berichten.filter((b) => wachtOpTom(b) && !antwoordOp(team, b.id));
+  const vragen = team.berichten.filter((b) => wachtOpTom(b) && !antwoordOp(team, b.id) && !ingetrokkenDoor(team, b.id));
   const concepten = team.concepten.filter((c) => conceptStatus(team, c).status === CONCEPT_KLAAR);
   return { vragen, concepten, totaal: vragen.length + concepten.length };
 }

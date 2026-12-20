@@ -5,7 +5,7 @@ import { useState } from '../vendor/hooks.js';
 import htm from '../vendor/htm.js';
 import { Avatar } from './avatars.js';
 import { md, wanneer, volgendeRun, veiligeUrl, runTijd } from './util.js';
-import { antwoordOp, gelezen } from './model.js';
+import { antwoordOp, gelezen, ingetrokkenDoor } from './model.js';
 
 export const html = htm.bind(h);
 
@@ -52,6 +52,7 @@ export function leesStatus(team, entry, ctx) {
 export function Bericht({ team, b, ctx, toonTeam = false }) {
   if (b.van === 'tom') return html`<${TomBericht} team=${team} b=${b} ctx=${ctx} />`;
   const antwoord = antwoordOp(team, b.id);
+  const ingetrokken = !antwoord ? ingetrokkenDoor(team, b.id) : null;
   const label = SOORT_LABEL[b.soort] || String(b.soort || '').toUpperCase();
   const run = veiligeUrl(b.run);
   return html`<article class=${'bericht soort-' + b.soort}>
@@ -68,7 +69,9 @@ export function Bericht({ team, b, ctx, toonTeam = false }) {
       ${b.soort === 'besluit' && b.als_je_niets_doet ? html`<div class="niets">Als je niets doet: ${b.als_je_niets_doet}</div>` : null}
       <${Bijlagen} lijst=${b.bijlagen} ctx=${ctx} />
       ${(b.soort === 'besluit' || b.soort === 'vraag') && b.wacht_op_tom !== false
-        ? (antwoord ? html`<${Antwoord} team=${team} b=${b} a=${antwoord} ctx=${ctx} />` : html`<${AntwoordForm} team=${team} b=${b} ctx=${ctx} />`)
+        ? (antwoord ? html`<${Antwoord} team=${team} b=${b} a=${antwoord} ctx=${ctx} />`
+          : ingetrokken ? html`<div class="ingetrokken">Niet meer nodig: ${team.cfg.naam} trok dit in, ${wanneer(ingetrokken.datum)}${ingetrokken.titel ? html` (<b>${ingetrokken.titel}</b>)` : ''}.</div>`
+          : html`<${AntwoordForm} team=${team} b=${b} ctx=${ctx} />`)
         : null}
       ${run ? html`<a class="run-link" href=${run} target="_blank" rel="noopener noreferrer">Bekijk de run</a>` : null}
     </div>

@@ -175,9 +175,11 @@ export function dagNaam(x = new Date()) {
 }
 
 // ritme: [{ dag: 'wo', tijd: '23:30' }]
+// Een lichte dagcheck leest geen berichten van Tom, dus die telt hier niet als volgende run.
 export function volgendeRun(ritme, na = new Date()) {
   let beste = null;
   for (const r of ritme || []) {
+    if (r.soort === 'dagcheck') continue;
     if (!(r.dag in DAG_NR) || !/^\d{1,2}:\d{2}$/.test(r.tijd || '')) continue;
     const [u, m] = r.tijd.split(':').map(Number);
     for (let i = 0; i < 8; i++) {
@@ -201,7 +203,14 @@ export function runTijd(x) {
 
 export function ritmeTekst(ritme) {
   if (!ritme || !ritme.length) return 'Geen vast ritme';
-  return ritme.map((r) => `${r.dag} ${r.tijd}`).join(', ');
+  // Runs op dezelfde tijd en van dezelfde soort samen: "zo, ma, di 06:47 (dagcheck), za 20:07 (weekrun)".
+  const groepen = [];
+  for (const r of ritme) {
+    const g = groepen.find((x) => x.tijd === r.tijd && x.soort === (r.soort || ''));
+    if (g) g.dagen.push(r.dag);
+    else groepen.push({ tijd: r.tijd, soort: r.soort || '', dagen: [r.dag] });
+  }
+  return groepen.map((g) => `${g.dagen.join(', ')} ${g.tijd}${g.soort ? ` (${g.soort})` : ''}`).join(', ');
 }
 
 export function nieuwId(team, soort) {
