@@ -105,6 +105,9 @@ const bestanden = new Map(Object.entries({
   '.claude/agents/groovy-verkenner.md': '---\nname: groovy-verkenner\ndescription: De verkenner van Groovy. Bekijkt één plek voor Groove 21. Schrijft niets en verzint niets. Gebruik hem in de weekrun, één opdracht per plek.\nmodel: haiku\ntools: Read\n---\n\nJe bent de verkenner.\n\n## Lessen van Groovy\n\n- Kijk eerst op de contactpagina.\n',
   '.claude/agents/groovy-radar.md': '---\nname: groovy-radar\ndescription: De radar van Groovy. Zoekt eens per maand evenementen. Gebruik hem in de eerste weekrun van de maand.\nmodel: haiku\ntools: Read\n---\n\nJe bent de radar.\n\n## Lessen van Groovy\n\nNog geen.\n',
   'teams/groovy/coaching.md': '# Coachinglogboek van Groovy\n\n' + [15, 16, 1, 1, 1, 1, 1, 1].map((d) => `- ${iso(new Date(nu.getTime() - d * 86400000)).slice(0, 10)} | groovy-verkenner | plek bekijken | bruikbaar | goed | geen`).join('\n') + '\n',
+  // Een besluit met een tekstbijlage: die opent in de werkplek zelf, met de ondertekening op aparte regels.
+  'teams/groovy/berichten/2026-01-01T1300-groovy-2.json': JSON.stringify({ id: '2026-01-01T1300-groovy-2', team: 'groovy', kanaal: 'besluiten', soort: 'besluit', datum: iso(gisteren), titel: 'Proefbesluit met voorbeelden', tekst: 'Zie de bijlage.', opties: [{ id: 'a', label: 'Ja' }], als_je_niets_doet: 'Niets.', wacht_op_tom: true, bijlagen: ['teams/groovy/voorstel/voorbeelden.md'] }),
+  'teams/groovy/voorstel/voorbeelden.md': '# Voorbeelden\n\nVriendelijke groet,\nTom\nGroove 21 · groove21.nl\n',
   'teams/groovy/stand.md': '# Stand van Groovy\n\nProef.\n',
   'teams/groovy/logboek.md': `- ${iso(gisteren).slice(0, 10)} 23:20 | Proefrun. |\n`,
   'teams/groovy/verwerkt.json': JSON.stringify({ postvak: {} }),
@@ -286,6 +289,16 @@ try {
   await page.getByText('Open in Gmail').first().waitFor({ timeout: 10000 });
   await page.getByText('Verstuur op of na').first().waitFor({ timeout: 5000 });
   if (!(await page.getByRole('link', { name: 'Bekijk hun pagina ↗' }).count())) fouten.push('#te-versturen: geen knop naar hun pagina');
+
+  stap = 'tekstbijlage';
+  await page.goto(`${basis}/#/t/groovy/k/besluiten`);
+  await page.getByRole('button', { name: /voorbeelden\.md/ }).click();
+  await page.locator('.bijlage-inhoud .md').waitFor({ timeout: 10000 });
+  if (!(await page.locator('.bijlage-inhoud .md br').count())) fouten.push('Bijlage: de ondertekening staat niet op aparte regels');
+  if (!(await page.locator('.bijlage-inhoud').getByText('Groove 21 · groove21.nl').count())) fouten.push('Bijlage: de tekst staat er niet');
+  await foto(page, 'bijlage');
+  await page.goto(`${basis}/#/t/groovy/k/te-versturen`);
+  await page.getByText('Open in Gmail').first().waitFor({ timeout: 10000 });
 
   stap = 'team van helpers';
   if (await page.locator('.hp-rij').count() !== 0) fouten.push('Team: de helpers staan niet standaard ingeklapt');

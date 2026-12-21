@@ -78,13 +78,34 @@ export function Bericht({ team, b, ctx, toonTeam = false }) {
   </article>`;
 }
 
-// Een bijlage als link naar het bestand op GitHub, met de naam zonder het id van het bericht ervoor.
+// Een bijlage. Een tekstbestand (.md of .txt) opent in de werkplek zelf: GitHub zet losse regels achter elkaar,
+// zoals een ondertekening. Andere bestanden openen op GitHub.
 export function Bijlagen({ lijst, ctx }) {
+  const [open, setOpen] = useState(null);
+  const [inhoud, setInhoud] = useState({});
   if (!Array.isArray(lijst) || !lijst.length || !ctx?.gh) return null;
+  const toon = async (p) => {
+    if (open === p) { setOpen(null); return; }
+    setOpen(p);
+    if (inhoud[p] !== undefined) return;
+    try {
+      const { tekst } = await ctx.gh.bestand(p);
+      setInhoud((x) => ({ ...x, [p]: tekst.replace(/\r\n/g, '\n').replace(/^---\n[\s\S]*?\n---\n/, '') }));
+    } catch (e) {
+      setInhoud((x) => ({ ...x, [p]: null }));
+    }
+  };
   return html`<div class="bijlagen">${lijst.map((p) => {
     const naam = String(p).split('/').pop().replace(/^\d{4}-\d{2}-\d{2}T\d{4,6}-tom-[a-z-]+?-[a-z0-9]{4}-/, '');
-    return html`<a href=${ctx.gh.bekijkUrl(p)} target="_blank" rel="noopener noreferrer" title=${p}>📎 ${naam}</a>`;
-  })}</div>`;
+    if (!/\.(md|txt)$/i.test(p)) return html`<a href=${ctx.gh.bekijkUrl(p)} target="_blank" rel="noopener noreferrer" title=${p}>📎 ${naam}</a>`;
+    return html`<button type="button" class=${'bijlage-knop' + (open === p ? ' aan' : '')} aria-expanded=${open === p} title=${p} onClick=${() => toon(p)}>📎 ${naam}</button>`;
+  })}</div>
+  ${open ? html`<div class="bijlage-inhoud">
+    ${inhoud[open] === undefined ? html`<div class="sub">Even laden...</div>`
+      : inhoud[open] === null ? html`<div class="sub">Openen lukte niet.</div>`
+      : html`<${Md} tekst=${inhoud[open]} />`}
+    <a class="sub" href=${ctx.gh.bekijkUrl(open)} target="_blank" rel="noopener noreferrer">Op GitHub ↗</a>
+  </div>` : null}`;
 }
 
 function TomBericht({ team, b, ctx }) {

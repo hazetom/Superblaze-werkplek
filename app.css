@@ -913,3 +913,9 @@ tr.totaal td { font-weight: 700; border-bottom: none; }
 .hp-uitleg p { margin: 0 0 4px; }
 .hp-opval { color: #6B2A07; }
 .hp-noot { padding: 2px 8px 0; margin-left: 0; }
+
+/* Een tekstbijlage die in de werkplek zelf opengaat. */
+.bijlage-knop { font: inherit; font-size: 12px; color: #0A5BC4; background: rgba(10, 132, 255, 0.08); border: 0; border-radius: 8px; padding: 2px 8px; cursor: pointer; }
+.bijlage-knop.aan { background: rgba(10, 132, 255, 0.18); }
+.bijlage-inhoud { margin-top: 8px; padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.75); border: 1px solid var(--lijn); max-height: 70vh; overflow: auto; }
+.bijlage-inhoud > a.sub { display: inline-block; margin-top: 8px; }
