@@ -46,6 +46,49 @@ const nu = new Date();
 const iso = (d) => d.toISOString().replace(/\.\d{3}Z$/, '+00:00');
 const gisteren = new Date(nu.getTime() - 26 * 3600 * 1000);
 
+
+// Voorbeeldreeks van Iris (alleen voor deze test): vijf weken, markeringen in twee weken, de nieuwste zonder
+// Search Console en AWIN, in week 51 nog geen verkopen en geen test, in week 52 één lopende test.
+const okBronnen = { umami: { status: 'ok' }, searchconsole: { status: 'ok', property: 'sc-domain:parfumpicker.nl' }, awin: { status: 'ok' } };
+const week = (nr, van, tot, rest) => ({ week: `2026-W${nr}`, gemaakt: `${tot}T20:12:41+01:00`, van, tot, bronnen: okBronnen, content: { gidsen: 6, lijstjes: 6 }, markeringen: [], duiding: {}, ...rest });
+const IRIS_REEKS = { weken: [
+  week(48, '2026-11-21', '2026-11-27', { vijf: { bezoekers: 60, keuzehulp_start: 20, keuzehulp_uitslag: 10, kliks_per_100: 2, commissie_per_100: null }, zoekmachines: { week: 12, maanden: [{ maand: '2026-10', bezoekers: 30, volledig: true }, { maand: '2026-11', bezoekers: 38, volledig: false, tot: '2026-11-27' }] } }),
+  week(49, '2026-11-28', '2026-12-04', { vijf: { bezoekers: 75, keuzehulp_start: 22, keuzehulp_uitslag: 11, kliks_per_100: null, commissie_per_100: null }, zoekmachines: { week: 15, maanden: [{ maand: '2026-11', bezoekers: 40, volledig: true }, { maand: '2026-12', bezoekers: 10, volledig: false, tot: '2026-12-04' }] } }),
+  week(50, '2026-12-05', '2026-12-11', { vijf: { bezoekers: 70, keuzehulp_start: 24, keuzehulp_uitslag: 12, kliks_per_100: 2.5, commissie_per_100: null }, zoekmachines: { week: 14, maanden: [{ maand: '2026-11', bezoekers: 40, volledig: true }, { maand: '2026-12', bezoekers: 30, volledig: false, tot: '2026-12-11' }] }, markeringen: [{ datum: '2026-12-07', titel: 'Nieuwe knoptekst op de home' }], kliks: { per_plek: { 'uitslag-1': 1, parfum: 1 }, top_paginas: [{ pagina: '/gidsen/parfum-cadeau-kiezen-zonder-kennis/', kliks: 1 }] } }),
+  week(51, '2026-12-12', '2026-12-18', {
+    vijf: { bezoekers: 80, keuzehulp_start: 25, keuzehulp_uitslag: 12.5, kliks_per_100: 3, commissie_per_100: null },
+    vijf_vorige: { bezoekers: 70, keuzehulp_start: 24, keuzehulp_uitslag: 12, kliks_per_100: 2.5, commissie_per_100: null },
+    events_maand: { maand: '2026-12', tot: '2026-12-18', aantal: 471, grens: 70000 },
+    // Uitslag niet bereikbaar: de stap blijft leeg, en het lek wordt niet over de lege stap heen berekend.
+    trechter: { bezoekers: 80, keuzehulp_gestart: 25, uitslag: null, winkelklik: 2, verkopen: 0 },
+    trechter_vorige: { bezoekers: 70, keuzehulp_gestart: 24, uitslag: 9, winkelklik: 2, verkopen: 0 },
+    zoekmachines: { week: 20, maanden: [{ maand: '2026-11', bezoekers: 40, volledig: true }, { maand: '2026-12', bezoekers: 45, volledig: false, tot: '2026-12-18' }] },
+    google: { vertoningen: 900, kliks: 20, positie: 21.2, vorige: { vertoningen: 700, kliks: 18, positie: 22 }, top10: [{ zoekwoord: 'parfum cadeau voor haar', positie: 9.4, verschil: null, kliks: 3, vertoningen: 90 }], bijna_raak: [{ zoekwoord: 'parfum moeder', positie: 12.3, vertoningen: 80, kliks: 0 }] },
+    // Een pagina zonder getal bij de kliks mag het blok niet kapot maken.
+    kliks: { per_plek: { 'uitslag-1': 2, lijstje: 1 }, top_paginas: [{ pagina: '/gidsen/parfum-cadeau-kiezen-zonder-kennis/', kliks: 2 }, { pagina: '/lijstjes/raar-veld/', kliks: null }] },
+    herkomst: { procent: { google: 40, direct: 30, social: 10, ai: 5, overig: 15 }, apparaat: { telefoon: 70, computer: 25, tablet: 5 } },
+    tests: [],
+  }),
+  week(52, '2026-12-19', '2026-12-25', {
+    // De deellink van Umami geeft de eigenschappen van events en de losse events niet. Boven de 70.000 events in december.
+    bronnen: { umami: { status: 'ok', via: 'deellink', niet_bereikbaar: ['eigenschappen', 'losse_events'] }, searchconsole: { status: 'geen-sleutel', melding: 'Het geheim SC_SLEUTEL ontbreekt.' }, awin: { status: 'geen-sleutel', melding: 'Het geheim AWIN_API_TOKEN ontbreekt.' } },
+    vijf: { bezoekers: 132, keuzehulp_start: 31, keuzehulp_uitslag: 18, kliks_per_100: 4.2, commissie_per_100: null },
+    vijf_vorige: { bezoekers: 80, keuzehulp_start: 25, keuzehulp_uitslag: 12.5, kliks_per_100: 3, commissie_per_100: null },
+    events_maand: { maand: '2026-12', tot: '2026-12-25', aantal: 71200, grens: 70000 },
+    // Winkelkliks komen ook van lijstjes en parfumpagina's: meer dan de uitslag.
+    trechter: { bezoekers: 132, keuzehulp_gestart: 41, uitslag: 24, winkelklik: 30, verkopen: null },
+    trechter_vorige: { bezoekers: 101, keuzehulp_gestart: 28, uitslag: 15, winkelklik: 3, verkopen: null },
+    zoekmachines: { week: 40, maanden: [{ maand: '2026-07', bezoekers: 0, volledig: true }, { maand: '2026-08', bezoekers: 0, volledig: true }, { maand: '2026-09', bezoekers: 0, volledig: true }, { maand: '2026-10', bezoekers: 30, volledig: true }, { maand: '2026-11', bezoekers: 40, volledig: true }, { maand: '2026-12', bezoekers: 55, volledig: false, tot: '2026-12-25' }] },
+    google: null,
+    kliks: { per_plek: null, top_paginas: null },
+    herkomst: { procent: { google: 45, direct: 30, social: 10, ai: 5, overig: 10 }, apparaat: { telefoon: 70, computer: 25, tablet: 5 } },
+    tests: [{ naam: 'knoptekst-home', nodig_per_variant: 3600, bezoeken: { a: 400, b: 390 }, kliks: { a: 12, b: 15 }, uitkomst: 'Te vroeg om iets te zeggen: 11 procent van de bezoekers die nodig zijn.' }],
+    // Een drukke week: 12 wijzigingen. Het label bij de stip toont er vijf en dan 'en nog 7'.
+    markeringen: [{ datum: '2026-12-20', titel: 'Meten van zoekwoorden en antwoorden' }, ...Array.from({ length: 11 }, (_, i) => ({ datum: '2026-12-20', titel: `Proefwijziging ${i + 2}` }))],
+    duiding: { doel: 'Proefduiding doel', trechter: 'Proefduiding trechter', wijzigingen: '', google: '', kliks: '', herkomst: '', tests: 'Proefduiding tests' },
+  }),
+] };
+
 const bestanden = new Map(Object.entries({
   'bedrijf.json': JSON.stringify({
     naam: 'Superblaze', tijdzone: 'Europe/Amsterdam',
@@ -66,8 +109,13 @@ const bestanden = new Map(Object.entries({
   'teams/max/stand.md': '# Stand van Max\n',
   // Iris: twee weekrapporten (één cijfer ontbreekt), een besluit dat ze introk en een dat nog open staat.
   'teams/iris/stand.md': '# Stand van Iris\n',
-  'teams/iris/weekrapport/2026-W51.md': '---\nweek: 2026-W51\ndatum: 2026-12-19T21:00:00+01:00\ntitel: Eerste week\nbezoekers: 80\nkeuzehulp_start: 25\nkeuzehulp_uitslag: 12.5\nkliks_per_100: 3\ncommissie_per_100:\n---\n## Wat ik deed\n\nDe start.\n',
-  'teams/iris/weekrapport/2026-W52.md': '---\nweek: 2026-W52\ndatum: 2026-12-26T21:40:00+01:00\ntitel: Meer mensen halen de uitslag\nbezoekers: 132\nkeuzehulp_start: 31\nkeuzehulp_uitslag: 18\nkliks_per_100: 4.2\ncommissie_per_100:\n---\n## Wat ik deed en waarom\n\nProeftekst van week 52.\n\n| Plek | Kliks |\n| --- | --- |\n| uitslag-1 | 4 |\n',
+  // Een rapport van vóór de eerste week in de reeks: zonder reeks-item blijft het oude Weekrapport (vijf tegels).
+  'teams/iris/weekrapport/2026-W47.md': '---\nweek: 2026-W47\ndatum: 2026-11-21T21:00:00+01:00\ntitel: Nulmeting\nbezoekers: 50\nkeuzehulp_start: 20\nkeuzehulp_uitslag: 10\nkliks_per_100: 3\ncommissie_per_100:\n---\n## Wat ik deed\n\nVoor de reeks.\n',
+  'teams/iris/weekrapport/2026-W48.md': '---\nweek: 2026-W48\ndatum: 2026-11-28T21:00:00+01:00\ntitel: Nog maar één volle maand\nbezoekers: 60\nkeuzehulp_start: 20\nkeuzehulp_uitslag: 10\nkliks_per_100: 2\ncommissie_per_100:\n---\n## Samenvatting\n\nProefsamenvatting van week 48.\n\n## Team bijgestuurd\n\nNiemand bijgestuurd.\n',
+  'teams/iris/weekrapport/2026-W51.md': '---\nweek: 2026-W51\ndatum: 2026-12-19T21:00:00+01:00\ntitel: Eerste week\nbezoekers: 80\nkeuzehulp_start: 25\nkeuzehulp_uitslag: 12.5\nkliks_per_100: 3\ncommissie_per_100:\n---\n## Samenvatting\n\nProefsamenvatting van week 51.\n\n## De kern\n\nProefkern van week 51.\n\n## Team bijgestuurd\n\nNiemand bijgestuurd.\n',
+  'teams/iris/weekrapport/2026-W52.md': '---\nweek: 2026-W52\ndatum: 2026-12-26T21:40:00+01:00\ntitel: Meer mensen halen de uitslag\nbezoekers: 132\nkeuzehulp_start: 31\nkeuzehulp_uitslag: 18\nkliks_per_100: 4.2\ncommissie_per_100:\n---\n## Samenvatting\n\nProefsamenvatting van week 52.\n\n## De kern\n\nProeftekst van week 52.\n\n| Plek | Kliks |\n| --- | --- |\n| uitslag-1 | 4 |\n\n## Verder\n\nProefverder.\n\n## Team bijgestuurd\n\nNiemand bijgestuurd.\n',
+  'teams/iris/cijfers.json': JSON.stringify({ bijgewerkt: '2026-12-26T21:40:00+01:00', doel: { label: 'bezoekers uit zoekmachines per maand', huidig: 55, streef: 2500, wanneer: 'half juli 2027' }, cijfers: [] }),
+  'teams/iris/cijfers-reeks.json': JSON.stringify(IRIS_REEKS, null, 2),
   'teams/iris/berichten/2026-12-18T2203-iris-1.json': JSON.stringify({ id: '2026-12-18T2203-iris-1', team: 'iris', kanaal: 'besluiten', soort: 'besluit', datum: '2026-12-18T22:03:53+01:00', titel: 'Oude keuring', tekst: 'Mag deze gids live?', opties: [{ id: 'a', label: 'Ja' }], als_je_niets_doet: 'Ik wacht.', wacht_op_tom: true }),
   'teams/iris/berichten/2026-12-18T2204-iris-2.json': JSON.stringify({ id: '2026-12-18T2204-iris-2', team: 'iris', kanaal: 'besluiten', soort: 'besluit', datum: '2026-12-18T22:04:53+01:00', titel: 'Nog open besluit', tekst: 'Mag dit?', opties: [{ id: 'a', label: 'Ja' }], als_je_niets_doet: 'Ik wacht.', wacht_op_tom: true }),
   'teams/iris/berichten/2026-12-20T1300-iris-1.json': JSON.stringify({ id: '2026-12-20T1300-iris-1', team: 'iris', kanaal: 'besluiten', soort: 'update', datum: '2026-12-20T13:00:00+01:00', titel: 'De keuring vervalt', tekst: 'Ik zet het zelf live.', trekt_in: ['2026-12-18T2203-iris-1'] }),
@@ -180,6 +228,7 @@ let stap = 'starten';
 const SCHERMEN = process.env.SCHERMEN;
 if (SCHERMEN) mkdirSync(SCHERMEN, { recursive: true });
 let nr = 0;
+let page;
 const foto = async (page, naam) => { if (SCHERMEN) await page.screenshot({ path: join(SCHERMEN, `${String(++nr).padStart(2, '0')}-${naam}.png`) }); };
 try {
   const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 860 } });
@@ -196,7 +245,7 @@ try {
     if (u.pathname.endsWith('/docs/backlog.md')) return route.fulfill({ status: 200, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: '# Backlog\n\n| # | Idee | Impact | Zekerheid | Moeite |\n| --- | --- | --- | --- | --- |\n| 1 | Proefidee voor Valentijn | 5 | 4 | 2 |\n' });
     return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '404: Not Found' });
   });
-  const page = await context.newPage();
+  page = await context.newPage();
   page.on('pageerror', (e) => fouten.push(`fout in de pagina: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/^https:\/\/(service\.pdok\.nl|voorbeeld\.invalid|raw\.githubusercontent\.com)\//.test(m.location().url)) fouten.push(`console: ${m.text()}`); });
 
@@ -357,24 +406,226 @@ try {
   await foto(page, 'scoutrapport-telefoon');
   await page.setViewportSize({ width: 1280, height: 860 });
 
+  // Kleine controles die op elk scherm gelden: niets breder dan het scherm, geen tekst kleiner dan 12 px.
+  const schermControle = async (naam, breedte) => {
+    if (await page.evaluate(() => document.documentElement.scrollWidth) > breedte) fouten.push(`${naam}: de pagina is breder dan ${breedte} pixels`);
+    const klein = await page.evaluate(() => [...document.querySelectorAll('.db *, .wr *')].filter((e) => {
+      const eigen = [...e.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim());
+      return eigen && parseFloat(getComputedStyle(e).fontSize) < 12;
+    }).map((e) => e.className || e.tagName).slice(0, 5));
+    if (klein.length) fouten.push(`${naam}: tekst kleiner dan 12 px in ${klein.join(', ')}`);
+    const smal = await page.evaluate(() => [...document.querySelectorAll('.db .wz-lijst summary, .wr-nav select, .wr-nav a')].filter((e) => e.getBoundingClientRect().height < 40).map((e) => e.tagName));
+    if (smal.length) fouten.push(`${naam}: tikdoel lager dan 40 pixels: ${smal.join(', ')}`);
+  };
+
+  stap = 'Iris: dashboard Cijfers';
+  await page.goto(`${basis}/#/t/iris/tab/cijfers`);
+  await page.locator('.db-blok').first().waitFor({ timeout: 10000 });
+  if (await page.locator('.db-blok').count() !== 7) fouten.push(`Dashboard: ${await page.locator('.db-blok').count()} blokken in plaats van 7`);
+  const vragen = await page.locator('.db-vraag').allTextContents();
+  if (vragen.join('|') !== 'Halen we het doel?|Waar haken mensen af?|Wat deden onze wijzigingen?|Google|Waar komen de kliks vandaan?|Herkomst en apparaat|Lopende tests') fouten.push(`Dashboard: de blokken kloppen niet: ${vragen.join('|')}`);
+  await page.getByText('Week 52', { exact: true }).first().waitFor({ timeout: 5000 });
+  await page.locator('.db-mist-lijst', { hasText: 'Search Console: wacht op de sleutel' }).waitFor({ timeout: 5000 });
+  if (!(await page.locator('.db-mist-lijst[aria-label="Wat er mist"]').textContent()).includes('AWIN: wacht op de sleutel')) fouten.push('Dashboard: bovenaan staat niet dat AWIN mist');
+  const mistTekst = await page.locator('.db-mist-lijst[aria-label="Wat er mist"]').textContent();
+  if (!mistTekst.includes('Umami (via de deellink): de eigenschappen van events (zoals de plek van de klik en de antwoorden) en de beste pagina\'s voor winkelkliks zijn niet bereikbaar')) fouten.push(`Dashboard: Wat er mist noemt Umami niet goed: ${mistTekst}`);
+  stap = 'Iris: dashboard, events per maand';
+  await page.locator('.db-events', { hasText: 'Umami: 71.200 van 100.000 events in december (tot 25 dec)' }).waitFor({ timeout: 5000 });
+  await page.locator('.db-waarschuwing', { hasText: 'Umami zit boven de 70.000 events in december' }).waitFor({ timeout: 5000 });
+  stap = 'Iris: dashboard, doel';
+  if (await page.locator('.db-blok[data-blok=doel] .ring').count() !== 1) fouten.push('Dashboard: geen doelring');
+  await page.locator('.db-blok[data-blok=doel]').getByText('40 van 2.500').waitFor({ timeout: 5000 });
+  await page.locator('.db-blok[data-blok=doel]').getByText('Bij deze groei: ongeveer 400 per maand in juli 2027').waitFor({ timeout: 5000 });
+  await page.locator('.db-blok[data-blok=doel]').getByText('Nodig: 68% groei per maand').waitFor({ timeout: 5000 });
+  await page.locator('.db-blok[data-blok=doel]').getByText('Nog weinig gegevens: de prognose kan nog flink schuiven.').waitFor({ timeout: 5000 });
+  await page.locator('.db-blok[data-blok=doel] .db-doel .sub', { hasText: 'november 2026' }).waitFor({ timeout: 5000 });
+  const doelAria = await page.locator('.db-blok[data-blok=doel] .gr svg').getAttribute('aria-label');
+  if (doelAria.includes('augustus 2026') || doelAria.includes('juli 2026')) fouten.push('Dashboard: maanden voor het eerste bezoek staan in de grafiek');
+  if (await page.locator('.db-blok[data-blok=doel] .gr-punt.open').count() !== 1) fouten.push('Dashboard: de lopende maand is niet als open stip getekend');
+  if (await page.locator('.db-blok[data-blok=doel] .gr-stip-lijn').count() !== 1) fouten.push('Dashboard: geen stippellijn voor de prognose');
+  stap = 'Iris: dashboard, trechter';
+  if (await page.locator('.tr-rij.lek').count() !== 1 || await page.locator('.tr-rij.lek').getAttribute('data-stap') !== 'keuzehulp_gestart') fouten.push('Dashboard: het grootste lek is niet de stap naar de keuzehulp (winkelklik boven de uitslag telt niet mee)');
+  await page.locator('.db-blok[data-blok=trechter]').getByText('31% van de stap ervoor').waitFor({ timeout: 5000 });
+  await page.locator('.tr-rij[data-stap=winkelklik]').getByText('Meer dan de stap ervoor').waitFor({ timeout: 5000 });
+  await page.locator('.db-blok[data-blok=trechter]').getByText('In bezoekers per stap. Winkelkliks komen ook van lijstjes en parfumpagina\'s.').waitFor({ timeout: 5000 });
+  await page.locator('.db-blok[data-blok=trechter]').getByText('Wacht op de sleutel van AWIN').waitFor({ timeout: 5000 });
+  stap = 'Iris: dashboard, wijzigingen';
+  if (await page.locator('.db-blok[data-blok=wijzigingen] svg[role=img]').count() !== 2) fouten.push('Dashboard: niet 2 grafieken bij de wijzigingen');
+  if (await page.locator('.db-blok[data-blok=wijzigingen] .gr-markering').count() !== 4) fouten.push(`Dashboard: niet 4 markeringsstippen (2 weken in 2 grafieken): ${await page.locator('.gr-markering').count()}`);
+  if (!(await page.locator('.db-blok[data-blok=wijzigingen] svg[role=img]').nth(1).getAttribute('aria-label')).includes('week 49 geen cijfer')) fouten.push('Dashboard: een week zonder cijfer staat niet als gat in de beschrijving');
+  await page.locator('.db-blok[data-blok=wijzigingen] .gr-markering').nth(1).click();
+  await page.locator('.gr-tip', { hasText: 'Meten van zoekwoorden en antwoorden' }).waitFor({ timeout: 5000 });
+  await page.locator('.gr-tip', { hasText: 'Live 20 dec' }).waitFor({ timeout: 5000 });
+  await page.locator('.gr-tip', { hasText: 'en nog 7' }).waitFor({ timeout: 5000 });
+  if (await page.locator('.gr-tip', { hasText: 'Proefwijziging 12' }).count()) fouten.push('Dashboard: het label toont meer dan 5 titels');
+  const tb = await page.locator('.gr-tip').boundingBox();
+  if (tb.x < 0 || tb.x + tb.width > 1280) fouten.push('Dashboard: het label valt buiten het scherm');
+  await page.locator('.db-blok[data-blok=wijzigingen]').getByText('Live: 6 gidsen, 6 lijstjes').waitFor({ timeout: 5000 });
+  await page.locator('.db-blok[data-blok=wijzigingen] summary', { hasText: '(13)' }).waitFor({ timeout: 5000 });
+  await page.locator('.db-blok[data-blok=wijzigingen] .gr-markering').nth(0).click();
+  await page.locator('.gr-tip', { hasText: 'Nieuwe knoptekst op de home' }).waitFor({ timeout: 5000 });
+  stap = 'Iris: dashboard, zonder meting';
+  await page.locator('.db-blok[data-blok=google]').getByText('Wacht op de sleutel van Search Console').waitFor({ timeout: 5000 });
+  await page.locator('.db-blok[data-blok=herkomst]').getByText('▲ 5 punt').first().waitFor({ timeout: 5000 });
+  await page.locator('.db-blok[data-blok=herkomst]').getByText('▼ 5 punt').first().waitFor({ timeout: 5000 });
+  await page.locator('.db-blok[data-blok=kliks]').getByText('Niet bereikbaar via de deellink van Umami').first().waitFor({ timeout: 5000 });
+  if (await page.locator('.db-blok[data-blok=kliks] .db-mist').count() !== 2) fouten.push('Dashboard: de kliks per plek en de beste pagina\'s tonen niet allebei "niet bereikbaar"');
+  if (await page.locator('.db-blok[data-blok=kliks]').getByText(/^0$/).count()) fouten.push('Dashboard: een niet bereikbaar cijfer staat als 0');
+  // Zonder Google staat er geen gat: de trechter en de kliks staan naast elkaar, Google is een smalle balk over de volle breedte.
+  const [bT, bK, bG, bB] = await Promise.all(['trechter', 'kliks', 'google'].map((k) => page.locator(`.db-blok[data-blok=${k}]`).boundingBox()).concat(page.locator('.db-blokken').boundingBox()));
+  if (Math.abs(bT.y - bK.y) > 4) fouten.push('Dashboard 1280: de kliks staan niet naast de trechter');
+  if (bG.width < bB.width - 4 || bG.height > 200) fouten.push(`Dashboard 1280: Google zonder cijfers is geen smalle balk (${Math.round(bG.width)} x ${Math.round(bG.height)})`);
+  await page.locator('.db-blok[data-blok=herkomst]').getByText('Telefoon').first().waitFor({ timeout: 5000 });
+  const tst = page.locator('.db-blok[data-blok=tests]');
+  await tst.getByText('11% van de 3.600 bezoeken').waitFor({ timeout: 5000 });
+  await tst.getByText('3,8 per 100 bezoeken').waitFor({ timeout: 5000 });
+  await tst.getByText('Te vroeg om iets te zeggen').waitFor({ timeout: 5000 });
+  const duidingen = await page.locator('.db-duiding').allTextContents();
+  if (duidingen.length !== 3 || !duidingen[0].includes('Iris: Proefduiding doel')) fouten.push(`Dashboard: de duiding klopt niet: ${duidingen.join(' / ')}`);
+  if (await page.locator('.cijfer-tegel, .seg-spoor').count()) fouten.push('Dashboard: Iris heeft het oude tabblad Cijfers');
+  await foto(page, 'iris-dashboard');
+  stap = 'Iris: dashboard op de telefoon en tablet';
+  await page.setViewportSize({ width: 412, height: 915 });
+  await page.locator('.db-blok').first().waitFor({ timeout: 5000 });
+  await schermControle('Dashboard 412', 412);
+  await page.locator('.db-blok[data-blok=wijzigingen] .gr-markering').nth(1).click();
+  const tb2 = await page.locator('.gr-tip').boundingBox();
+  if (!tb2 || tb2.x < 0 || tb2.x + tb2.width > 412) fouten.push('Dashboard 412: het label bij een stip valt buiten het scherm');
+  await page.locator('.gr-tip').waitFor({ timeout: 3000 });
+  await foto(page, 'iris-dashboard-telefoon');
+  await page.setViewportSize({ width: 800, height: 900 });
+  await schermControle('Dashboard 800', 800);
+  await page.setViewportSize({ width: 1280, height: 860 });
+  stap = 'Iris: prognose in beide uitkomsten';
+  const proef = await page.evaluate(async () => {
+    const { prognoseUit } = await import('./js/dashboard.js');
+    const vol = (a, b) => [{ maand: '2026-10', bezoekers: a, volledig: true }, { maand: '2026-11', bezoekers: b, volledig: true }];
+    const nul = [{ maand: '2026-08', bezoekers: 0, volledig: true }, { maand: '2026-09', bezoekers: 0, volledig: true }, ...vol(100, 200)];
+    return {
+      snel: prognoseUit(vol(100, 200)).geraakt, traag: prognoseUit(vol(100, 110)).geraakt, een: prognoseUit([{ maand: '2026-11', bezoekers: 5, volledig: true }, { maand: '2026-12', bezoekers: 9, volledig: false }]),
+      metNul: prognoseUit(nul).geraakt, metNulWeinig: prognoseUit(nul).weinig, genoeg: prognoseUit(vol(100, 200)).weinig, weinig: prognoseUit(vol(30, 40)).weinig,
+    };
+  });
+  if (proef.snel !== '2027-03' || proef.traag !== null || proef.een !== null) fouten.push(`Dashboard: de prognose klopt niet: ${JSON.stringify(proef)}`);
+  if (proef.metNul !== '2027-03' || proef.metNulWeinig !== false || proef.genoeg !== false || proef.weinig !== true) fouten.push(`Dashboard: de prognose met maanden van 0 of weinig gegevens klopt niet: ${JSON.stringify(proef)}`);
+
   stap = 'Iris: weekrapport';
+  const hoogte0 = async (sel) => (await page.locator(sel).first().boundingBox()).y;
   await page.goto(`${basis}/#/t/iris/tab/weekrapport`);
   await page.getByText('Weekrapport week 52').waitFor({ timeout: 10000 });
+  await page.getByText('Proefsamenvatting van week 52').waitFor({ timeout: 5000 });
   await page.getByText('Proeftekst van week 52').waitFor({ timeout: 5000 });
-  if (await page.locator('.wr-tegel').count() !== 5) fouten.push('Weekrapport: niet 5 tegels');
-  if (await page.locator('.wr-tegel svg.wr-lijn').count() !== 4) fouten.push(`Weekrapport: niet 4 grafiekjes (commissie heeft geen cijfers): ${await page.locator('.wr-tegel svg.wr-lijn').count()}`);
-  if (!(await page.locator('.wr-tegel.hoofd .wr-getal').textContent()).includes('4,2')) fouten.push('Weekrapport: het hoofdcijfer toont geen 4,2');
-  await page.getByText('+52 op vorige week').waitFor({ timeout: 5000 });
+  await page.getByText('Proefverder.').waitFor({ timeout: 5000 });
+  if (await page.locator('.db-blok').count() !== 7) fouten.push('Weekrapport W52: niet 7 bevroren blokken');
+  if (await page.locator('.wr-tegel').count() !== 5) fouten.push(`Weekrapport W52: niet de vijf tegels (${await page.locator('.wr-tegel').count()})`);
+  const tegelTekst = await page.locator('.wr-tegels').textContent();
+  for (const t of ['132', '+52 op vorige week', '4,2', '+1,2 op vorige week', 'Commissie per 100', 'nog niet']) if (!tegelTekst.includes(t)) fouten.push(`Weekrapport W52: in de tegels ontbreekt "${t}"`);
+  const [yTegels, yBlok0] = [await hoogte0('.wr-tegels'), await hoogte0('.db-blok')];
+  if (!(yTegels < yBlok0)) fouten.push('Weekrapport W52: de tegels staan niet boven de blokken');
+  if (await page.locator('.db-blok[data-blok=doel] .ring').count() !== 0) fouten.push('Weekrapport W52: de ring van nu staat in een bevroren week');
+  const hoogte = hoogte0;
+  const [ySam, yBlok, yRest] = [await hoogte('.wr-samenvatting'), await hoogte('.db-blok'), await hoogte('.wr-tekst:not(.wr-samenvatting)')];
+  if (!(ySam < yBlok && yBlok < yRest)) fouten.push('Weekrapport W52: de volgorde is niet samenvatting, blokken, rest');
+  if (await page.locator('.wr-tekst:not(.wr-samenvatting)').getByText('Proefsamenvatting').count()) fouten.push('Weekrapport W52: de samenvatting staat ook in de rest');
+  await page.locator('.db-blok[data-blok=trechter]').getByText('Wacht op de sleutel van AWIN').waitFor({ timeout: 5000 });
   await foto(page, 'iris-weekrapport');
+  stap = 'Iris: weekrapport W51 is bevroren op week 51';
   await page.getByText('‹ Week 51').click();
-  await page.getByText('Eerste week').waitFor({ timeout: 5000 });
-  if (await page.locator('.wr-tegel svg.wr-lijn').count() !== 0) fouten.push('Weekrapport week 51: een grafiekje bij één week');
+  await page.locator('.wr-titel', { hasText: 'Eerste week' }).waitFor({ timeout: 5000 });
+  await page.getByText('Proefsamenvatting van week 51').waitFor({ timeout: 5000 });
+  if (await page.locator('.db-blok').count() !== 7) fouten.push('Weekrapport W51: niet 7 blokken');
+  await page.locator('.db-blok[data-blok=tests]').getByText('Er loopt nu geen test.').waitFor({ timeout: 5000 });
+  await page.locator('.db-blok[data-blok=trechter]').getByText('Nog geen verkopen').waitFor({ timeout: 5000 });
+  await page.locator('.tr-rij[data-stap=uitslag]').getByText('Niet bereikbaar bij Umami').waitFor({ timeout: 5000 });
+  if (await page.locator('.tr-rij[data-stap=uitslag] .tr-balk').count() !== 1) fouten.push('Weekrapport W51: een niet bereikbare stap heeft een balk van 0');
+  await page.locator('.db-events', { hasText: 'Umami: 471 van 100.000 events in december (tot 18 dec)' }).waitFor({ timeout: 5000 });
+  if (await page.locator('.db-waarschuwing').count()) fouten.push('Weekrapport W51: een waarschuwing voor events terwijl het ruim onder de grens blijft');
+  if (await page.locator('.db-mist-lijst[aria-label="Wat er mist"]').getByText('Umami').count()) fouten.push('Weekrapport W51: Umami staat bij wat er mist terwijl alles bereikbaar was');
+  // Blok 5: het verschil met de week ervoor, of nieuw. Een pagina zonder getal blijft heel.
+  const k51 = page.locator('.db-blok[data-blok=kliks]');
+  await k51.getByText('▲ 1').first().waitFor({ timeout: 5000 });
+  await k51.locator('.st-rij', { hasText: 'lijstje' }).getByText('nieuw', { exact: true }).waitFor({ timeout: 5000 });
+  await k51.locator('.pg-lijst li', { hasText: 'parfum-cadeau-kiezen' }).getByText('▲ 1').waitFor({ timeout: 5000 });
+  await k51.locator('.pg-lijst li', { hasText: 'raar-veld' }).getByText('?', { exact: true }).waitFor({ timeout: 5000 });
+  if (await page.locator('.db-kapot').count()) fouten.push('Weekrapport W51: een blok kon niet getekend worden');
+  if (await page.locator('.wr-tegel').count() !== 5) fouten.push('Weekrapport W51: niet de vijf tegels');
+  await page.locator('.db-blok[data-blok=google]').getByText('parfum cadeau voor haar').waitFor({ timeout: 5000 });
+  await page.locator('.db-blok[data-blok=google]').getByText('nieuw', { exact: true }).waitFor({ timeout: 5000 });
+  if (await page.locator('.db-blok[data-blok=wijzigingen] .gr-markering').count() !== 2) fouten.push('Weekrapport W51: de markering van week 52 staat er al in');
+  if (await page.getByText('Meten van zoekwoorden en antwoorden').count()) fouten.push('Weekrapport W51: toont wat pas in week 52 live ging');
+  if (await page.locator('.db-week', { hasText: 'Week 51' }).count() !== 1) fouten.push('Weekrapport W51: de kopregel noemt niet week 51');
+  stap = 'Iris: weekrapport zonder reeks-item (W47) en met één volle maand (W48)';
+  await page.goto(`${basis}/#/t/iris/tab/weekrapport/2026-W48`);
+  await page.locator('.db-blok[data-blok=doel]').getByText('Een prognose kan vanaf twee volle maanden.').waitFor({ timeout: 5000 });
+  await page.goto(`${basis}/#/t/iris/tab/weekrapport/2026-W47`);
+  await page.getByText('Voor de reeks.').waitFor({ timeout: 5000 });
+  if (await page.locator('.wr-tegel').count() !== 5) fouten.push('Weekrapport W47: niet 5 tegels');
+  if (await page.locator('.db-blok').count() !== 0) fouten.push('Weekrapport W47: blokken zonder reeks-item');
+  if (!(await page.locator('.wr-tegel.hoofd .wr-getal').textContent()).includes('3')) fouten.push('Weekrapport W47: het hoofdcijfer toont geen 3');
   await page.setViewportSize({ width: 412, height: 860 });
   await page.goto(`${basis}/#/t/iris/tab/weekrapport/2026-W52`);
   await page.getByText('Proeftekst van week 52').waitFor({ timeout: 5000 });
-  if (await page.evaluate(() => document.documentElement.scrollWidth) > 412) fouten.push('Weekrapport: op de telefoon is de pagina breder dan het scherm');
+  await schermControle('Weekrapport 412', 412);
   await foto(page, 'iris-weekrapport-telefoon');
+  await page.setViewportSize({ width: 800, height: 860 });
+  await schermControle('Weekrapport 800', 800);
   await page.setViewportSize({ width: 1280, height: 860 });
+
+  // Met SCHERMEN_IRIS=<map> bewaart de test de hele pagina van het dashboard en van het weekrapport op drie breedtes.
+  if (process.env.SCHERMEN_IRIS) {
+    stap = 'Iris: schermafdrukken';
+    mkdirSync(process.env.SCHERMEN_IRIS, { recursive: true });
+    for (const [naam, hash] of [['dashboard', 'cijfers'], ['weekrapport', 'weekrapport/2026-W52'], ['weekrapport-w51', 'weekrapport/2026-W51']]) {
+      for (const breedte of [412, 800, 1280, 1440]) {
+        await page.setViewportSize({ width: breedte, height: 900 });
+        await page.goto(`${basis}/#/t/iris/tab/${hash}`);
+        await page.locator('.db-blok').first().waitFor({ timeout: 10000 });
+        const hoog = await page.evaluate(() => { const b = document.querySelector('.berichten.lees'); return b.scrollHeight - b.clientHeight + innerHeight; });
+        await page.setViewportSize({ width: breedte, height: Math.min(8000, hoog + 4) });
+        await page.evaluate(() => document.querySelectorAll('.toast').forEach((t) => t.remove()));
+        await page.screenshot({ path: join(process.env.SCHERMEN_IRIS, `${naam}-${breedte}.png`) });
+      }
+    }
+    await page.setViewportSize({ width: 1280, height: 860 });
+  }
+
+  stap = 'Iris: een raar veld maakt alleen dat blok kapot';
+  {
+    const kapot = JSON.parse(JSON.stringify(IRIS_REEKS));
+    kapot.weken[kapot.weken.length - 1].tests = 'kapot';
+    kapot.weken[kapot.weken.length - 1].herkomst = { procent: { google: {}, direct: 'x' }, apparaat: 7 };
+    const heel = bestanden.get('teams/iris/cijfers-reeks.json');
+    bestanden.set('teams/iris/cijfers-reeks.json', JSON.stringify(kapot));
+    shaVan.delete('teams/iris/cijfers-reeks.json'); // een nieuwe inhoud krijgt een nieuwe sha
+    await page.goto(`${basis}/#/t/iris/tab/cijfers`);
+    await page.reload();
+    await page.locator('.db-blok').first().waitFor({ timeout: 10000 });
+    await page.locator('.db-blok[data-blok=tests] .db-kapot', { hasText: 'Dit blok kon niet getekend worden' }).waitFor({ timeout: 5000 });
+    if (await page.locator('.db-blok').count() !== 7 || await page.locator('.db-kapot').count() !== 1) fouten.push(`Dashboard met een raar veld: ${await page.locator('.db-kapot').count()} kapotte blokken van ${await page.locator('.db-blok').count()}`);
+    await page.locator('.db-blok[data-blok=trechter]').getByText('In bezoekers per stap').waitFor({ timeout: 5000 });
+    bestanden.set('teams/iris/cijfers-reeks.json', heel);
+    shaVan.delete('teams/iris/cijfers-reeks.json');
+    await page.reload();
+    await page.locator('.db-blok').first().waitFor({ timeout: 10000 });
+  }
+
+  stap = 'Iris: dashboard zonder reeks';
+  const reeksTekst = bestanden.get('teams/iris/cijfers-reeks.json');
+  bestanden.delete('teams/iris/cijfers-reeks.json');
+  await page.goto(`${basis}/#/t/iris/tab/cijfers`);
+  await page.reload();
+  await page.getByText('Het dashboard vult zich na de eerste weekrun').waitFor({ timeout: 10000 });
+  await page.getByText('Het eerste komt na haar weekrun van', { exact: false }).or(page.getByText('De eerste komt na haar weekrun van', { exact: false })).waitFor({ timeout: 5000 });
+  if (await page.locator('.db-blok').count() !== 0 || await page.locator('.ring').count() !== 1) fouten.push('Dashboard zonder reeks: wel blokken, of geen doelring');
+  await foto(page, 'iris-dashboard-leeg');
+  bestanden.set('teams/iris/cijfers-reeks.json', reeksTekst);
+  await page.reload();
+  await page.locator('.db-blok').first().waitFor({ timeout: 10000 });
+
+  stap = 'Coda: het oude tabblad Cijfers';
+  await page.goto(`${basis}/#/t/coda/tab/cijfers`);
+  await page.getByText('Per segment en variant').waitFor({ timeout: 10000 });
+  if (await page.locator('.db-blok').count() !== 0 || await page.locator('.cijfer-tegel').count() !== 3) fouten.push('Coda: het tabblad Cijfers is veranderd');
 
   stap = 'Iris: backlog en wijzigingen';
   await page.goto(`${basis}/#/t/iris/tab/backlog`);
@@ -401,6 +652,7 @@ try {
   await page.getByText('Snelle lijn', { exact: true }).first().scrollIntoViewIfNeeded();
   await foto(page, 'instellingen');
 } catch (e) {
+  if (process.env.DEBUG_TEKST) console.error(await page.locator('main').first().innerText().catch(() => '(geen tekst)'));
   fouten.unshift(`${stap}: ${e.message.split('\n')[0]}`);
 } finally {
   await browser.close();
@@ -412,4 +664,4 @@ if (fouten.length) {
   for (const f of fouten) console.error(`- ${f}`);
   process.exit(1);
 }
-console.log('Rooktest geslaagd: Home, een kanaal, een bericht met snel antwoord, concepten, Pijplijn, Contacten, Cijfers, de Kaart (ook op de telefoon), het Scoutrapport, het Weekrapport, de Backlog en Wijzigingen van Iris, een ingetrokken besluit, #bouwen en Instellingen werken.');
+console.log('Rooktest geslaagd: Home, een kanaal, een bericht met snel antwoord, concepten, Pijplijn, Contacten, Cijfers, de Kaart (ook op de telefoon), het Scoutrapport, het Weekrapport en het dashboard Cijfers van Iris (zeven blokken, ook bevroren in het weekrapport), de Backlog en Wijzigingen van Iris, een ingetrokken besluit, #bouwen en Instellingen werken.');

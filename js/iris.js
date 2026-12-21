@@ -4,6 +4,7 @@
 import { useState, useEffect } from '../vendor/hooks.js';
 import { html, Md, Leeg } from './onderdelen.js';
 import { datum, langeDatum, runTijd, volgendeRun } from './util.js';
+import { Blokken, Kopregel, reeksTot } from './dashboard.js';
 
 // ---------- het weekrapport ----------
 
@@ -47,16 +48,30 @@ export function Weekrapport({ team, ctx }) {
   const i = lijst.indexOf(r);
   const nieuwer = i > 0 ? lijst[i - 1] : null;
   const ouder = i < lijst.length - 1 ? lijst[i + 1] : null;
+  // Heeft de reeks een item voor deze week, dan staan de zeven blokken van het dashboard erin, bevroren op die week.
+  const wekenTot = reeksTot(team, r.week);
+  const item = wekenTot.length && wekenTot[wekenTot.length - 1].week === r.week ? wekenTot[wekenTot.length - 1] : null;
+  const delen = item ? splitsSamenvatting(r.tekst || '') : null;
   return html`<div class="wr">
     <section class="wr-kop">
       <div class="wr-pil" style=${`background:${team.cfg.gloed || '#EEE'}`}>Weekrapport week ${weekNr(r.week)}</div>
       ${r.titel ? html`<h2 class="wr-titel">${r.titel}</h2>` : null}
       ${datum(r.datum) ? html`<div class="sub">Geschreven ${langeDatum(r.datum)}</div>` : null}
     </section>
-    <section class="wr-tegels" aria-label="De vijf cijfers">
-      ${VIJF.map((c) => html`<${Tegel} c=${c} r=${r} vorige=${vorige} reeks=${reeks} kleur=${team.cfg.kleur} />`)}
-    </section>
-    <article class="wr-tekst glas-licht"><${Md} tekst=${r.tekst || ''} /></article>
+    ${item ? html`
+      ${delen.samenvatting ? html`<article class="wr-tekst wr-samenvatting glas-licht"><${Md} tekst=${delen.samenvatting} /></article>` : null}
+      <${Kopregel} team=${team} w=${item} />
+      <section class="wr-tegels" aria-label="De vijf cijfers van deze week">
+        ${VIJF.map((c) => html`<${Tegel} c=${c} r=${item.vijf && typeof item.vijf === 'object' ? item.vijf : r} vorige=${item.vijf_vorige && typeof item.vijf_vorige === 'object' ? item.vijf_vorige : null} reeks=${wekenTot.slice(-8).map((x) => ({ week: x.week, ...(x.vijf || {}) }))} kleur=${team.cfg.kleur} />`)}
+      </section>
+      <${Blokken} team=${team} w=${item} weken=${wekenTot} bevroren=${true} />
+      ${delen.rest.trim() ? html`<article class="wr-tekst glas-licht"><${Md} tekst=${delen.rest} /></article>` : null}
+    ` : html`
+      <section class="wr-tegels" aria-label="De vijf cijfers">
+        ${VIJF.map((c) => html`<${Tegel} c=${c} r=${r} vorige=${vorige} reeks=${reeks} kleur=${team.cfg.kleur} />`)}
+      </section>
+      <article class="wr-tekst glas-licht"><${Md} tekst=${r.tekst || ''} /></article>
+    `}
     <nav class="wr-nav" aria-label="Andere weken">
       ${ouder ? html`<a class="knop zacht" href=${naarWeek(team, ouder.week)}>‹ Week ${weekNr(ouder.week)}</a>` : html`<span></span>`}
       ${lijst.length > 2 ? html`<select aria-label="Kies een week" value=${r.week} onChange=${(e) => { location.hash = naarWeek(team, e.target.value); }}>
@@ -65,6 +80,18 @@ export function Weekrapport({ team, ctx }) {
       ${nieuwer ? html`<a class="knop zacht" href=${naarWeek(team, nieuwer.week)}>Week ${weekNr(nieuwer.week)} ›</a>` : html`<span></span>`}
     </nav>
   </div>`;
+}
+
+// Knipt de sectie Samenvatting uit de tekst. De rest is alles wat overblijft, in dezelfde volgorde.
+export function splitsSamenvatting(tekst) {
+  const stukken = String(tekst).split(/^(?=## )/m);
+  let samenvatting = '';
+  const rest = [];
+  for (const st of stukken) {
+    if (!samenvatting && /^##\s+samenvatting\s*$/im.test(st.split('\n')[0])) samenvatting = st.trim();
+    else rest.push(st);
+  }
+  return { samenvatting, rest: rest.join('') };
 }
 
 function Tegel({ c, r, vorige, reeks, kleur }) {

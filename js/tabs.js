@@ -9,6 +9,7 @@ import { wanneer, veiligeUrl } from './util.js';
 import { Kaart } from './kaart.js';
 import { Scoutrapport } from './scout.js';
 import { Weekrapport, SiteDoc } from './iris.js';
+import { Dashboard } from './dashboard.js';
 
 export const TAB_NAAM = { kaart: 'Kaart', scoutrapport: 'Scoutrapport', pijplijn: 'Pijplijn', contacten: 'Contacten', taart: 'Taart', cijfers: 'Cijfers', contentkalender: 'Contentkalender', weekrapport: 'Weekrapport', backlog: 'Backlog', wijzigingen: 'Wijzigingen' };
 
@@ -25,7 +26,7 @@ export function Tab({ naam, team, ctx }) {
   if (naam === 'pijplijn') inhoud = html`<${Pijplijn} team=${team} />`;
   else if (naam === 'contacten') inhoud = html`<${Contacten} team=${team} />`;
   else if (naam === 'taart') inhoud = html`<${Taart} ctx=${ctx} />`;
-  else if (naam === 'cijfers') inhoud = html`<${Cijfers} team=${team} />`;
+  else if (naam === 'cijfers') inhoud = team.reeks || team.id === 'iris' ? html`<${Dashboard} team=${team} />` : html`<${Cijfers} team=${team} />`;
   else if (naam === 'weekrapport') inhoud = html`<${Weekrapport} team=${team} ctx=${ctx} />`;
   else if (naam === 'backlog' || naam === 'wijzigingen') inhoud = html`<${SiteDoc} key=${naam} naam=${naam} />`;
   else inhoud = html`<${Leeg} titel="Komt later" tekst=${team.cfg.status === 'wacht' ? 'Dit tabblad komt zodra het team draait.' : 'Dit tabblad is nog niet gebouwd.'} />`;

@@ -7,7 +7,7 @@ const CACHE = 'sb:blob:';
 
 const RELEVANT = [
   /^bedrijf\.json$/,
-  /^teams\/[a-z0-9-]+\/(stand\.md|logboek\.md|besluiten\.md|cijfers\.json|verwerkt\.json|contacten\.csv)$/,
+  /^teams\/[a-z0-9-]+\/(stand\.md|logboek\.md|besluiten\.md|cijfers\.json|cijfers-reeks\.json|verwerkt\.json|contacten\.csv)$/,
   // Voor de kaart: waar de plekken liggen, de witte vlekken en de keuze van de week.
   /^teams\/[a-z0-9-]+\/(plekken-geo|witte-vlekken|keuze)\.json$/,
   /^teams\/[a-z0-9-]+\/(berichten|postvak)\/[^/]+\.json$/,
@@ -83,7 +83,7 @@ export function bouwModel(teksten, shas = {}) {
   const teams = {};
   for (const cfg of bedrijf.teams) {
     teams[cfg.id] = {
-      id: cfg.id, cfg, stand: '', logboek: '', besluiten: '', cijfers: null, verwerkt: {},
+      id: cfg.id, cfg, stand: '', logboek: '', besluiten: '', cijfers: null, reeks: null, verwerkt: {},
       berichten: [], postvak: [], concepten: [], contacten: [], fouten: [],
       geo: null, centrum: null, vlekken: null, keuze: null, scout: [], weekrapporten: [],
     };
@@ -99,6 +99,12 @@ export function bouwModel(teksten, shas = {}) {
     else if (rest === 'logboek.md') team.logboek = tekst;
     else if (rest === 'besluiten.md') team.besluiten = tekst;
     else if (rest === 'cijfers.json') team.cijfers = parseJSON(tekst) ?? null;
+    else if (rest === 'cijfers-reeks.json') {
+      // De cijferreeks van Iris: één item per week, oudste eerst. Zonder geldige weken is er geen reeks.
+      const r = parseJSON(tekst);
+      if (r && Array.isArray(r.weken)) team.reeks = { ...r, weken: r.weken.filter((x) => x && typeof x.week === 'string').sort((a, b) => a.week.localeCompare(b.week)) };
+      else team.fouten.push(`${pad}: geen geldige cijferreeks`);
+    }
     else if (rest === 'verwerkt.json') team.verwerkt = (parseJSON(tekst) || {}).postvak || {};
     else if (rest === 'contacten.csv') team.contacten = parseCSV(tekst);
     else if (rest === 'plekken-geo.json') { const g = parseJSON(tekst); team.geo = g?.plekken || null; team.centrum = g?.centrum || null; }

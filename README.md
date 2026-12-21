@@ -25,6 +25,7 @@ In deze repo staat alleen code. Geen gegevens, geen sleutels.
 | `js/home.js`, `js/werkplek.js`, `js/concepten.js`, `js/tabs.js`, `js/instellingen.js` | De schermen |
 | `js/kaart.js`, `js/kaart-data.js`, `js/kaart-laag.js` | De kaart van Groovy |
 | `js/scout.js`, `js/scout-data.js` | Het scoutrapport van Groovy. Foto's laden als link van de site van de plek, zonder referrer |
+| `js/dashboard.js` | Het dashboard Cijfers van Iris en de zeven blokken die ook bevroren in haar weekrapport staan, uit `cijfers-reeks.json`. Eigen SVG-grafieken |
 | `js/plek-taak.js` | Het takenpaneel bij een concept, op de kaart en in het scoutrapport |
 | `vendor/` | Preact, htm, marked en DOMPurify, als losse bestanden |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installeren op het startscherm |
