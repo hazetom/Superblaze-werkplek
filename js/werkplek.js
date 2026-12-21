@@ -7,6 +7,7 @@ import { openItems, openPerKanaal, kanaalBerichten, logRegels, snelleLijn, viaGi
 import { wanneer, volgendeRun, ritmeTekst, veiligeUrl, runTijd, MAX_BIJLAGE, grootte, zelfdeDag, datum } from './util.js';
 import { Concepten } from './concepten.js';
 import { Tab, TAB_NAAM } from './tabs.js';
+import { Helpers } from './helpers.js';
 
 const KANAAL_UITLEG = {
   updates: 'Wat het team deed. Hier komt geen melding van.',
@@ -94,6 +95,7 @@ function Zijbalk({ team, kanalen, actief, route, model, ctx }) {
       <div class="zb-direct"><${Avatar} team=${team.id} size=${22} /><span>${c.naam}</span><span class=${'stip ' + c.status}></span></div>
       ${athena && team.id !== 'athena' ? html`<div class="zb-direct"><${Avatar} team="athena" size=${22} slaapt=${athena.cfg.status !== 'actief'} /><span>Athena</span><span class="zb-klein">${athena.cfg.status === 'actief' ? 'controle' : 'slaapt'}</span></div>` : null}
     </div>
+    <${Helpers} team=${team} teksten=${model.teksten} />
     <div class="zb-groep">
       <div class="zb-label">ACHTER DE SCHERMEN</div>
       ${[['logboek', 'Logboek'], ['stand', 'Stand van zaken'], ['besluiten', 'Besluiten']].map(([id, naam]) => html`

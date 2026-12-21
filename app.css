@@ -891,3 +891,25 @@ tr.totaal td { font-weight: 700; border-bottom: none; }
 @media (prefers-reduced-motion: reduce) { .gr-tip { transition: none; } }
 .wr-tekst .md th, .sd-tekst .md th { font-size: 12px; }
 .wr-nav .knop { min-height: 40px; }
+
+/* Groovy: de kennismakingspagina van een plek en de datum waarop een concept weg mag. */
+.vanaf-regel { margin: 8px 0; padding: 8px 12px; border-radius: 12px; background: #FFF1E7; color: #6B2A07; font-size: 13px; line-height: 1.4; }
+.kr-pagina, .sc-pagina { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+.pk-pagina { margin-top: 8px; }
+
+/* Het team van een teamleider in de zijbalk: rollen met een icoon, standaard ingeklapt. */
+.hp-kop { display: flex; align-items: center; gap: 6px; width: 100%; background: none; border: 0; font: inherit; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: var(--tekst-3); cursor: pointer; text-align: left; min-height: 30px; padding: 0 8px; border-radius: 10px; }
+.hp-kop:hover, .hp-rij:hover { background: rgba(255, 255, 255, 0.6); }
+.hp-telling { font-weight: 500; letter-spacing: 0; margin-left: auto; }
+.hp-pijl { width: 12px; text-align: center; }
+.hp-lijst { display: flex; flex-direction: column; gap: 2px; }
+.hp-rij { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0 8px; background: none; border: 0; border-radius: 10px; font: inherit; font-size: 13px; color: var(--tekst-2); cursor: pointer; text-align: left; }
+.hp-rol.open .hp-rij { background: rgba(255, 255, 255, 0.95); color: var(--tekst); font-weight: 600; }
+.hp-icoon { flex-shrink: 0; color: var(--tekst-3); }
+.hp-naam { flex: 1; min-width: 0; }
+.hp-rij .zb-klein { margin-left: 0; }
+.hp-let { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: #FFF1E7; color: #6B2A07; font-size: 11px; font-weight: 700; letter-spacing: 0; }
+.hp-uitleg { padding: 4px 8px 8px 32px; font-size: 12px; line-height: 1.45; color: var(--tekst-2); }
+.hp-uitleg p { margin: 0 0 4px; }
+.hp-opval { color: #6B2A07; }
+.hp-noot { padding: 2px 8px 0; margin-left: 0; }

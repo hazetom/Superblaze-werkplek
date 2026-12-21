@@ -16,6 +16,9 @@ const RELEVANT = [
   // Het weekrapport van Iris: één bestand per week.
   /^teams\/[a-z0-9-]+\/weekrapport\/\d{4}-W\d{2}\.md$/,
   /^teams\/[a-z0-9-]+\/te-versturen\/[^/]+\.md$/,
+  // Het team van een teamleider: zijn helpers en het coachinglogboek.
+  /^\.claude\/agents\/[a-z0-9-]+\.md$/,
+  /^teams\/[a-z0-9-]+\/coaching\.md$/,
 ];
 
 export const SOORTEN = ['update', 'vraag', 'besluit', 'concept', 'waarschuwing', 'weekrapport', 'advies'];

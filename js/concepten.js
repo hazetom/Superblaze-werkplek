@@ -2,9 +2,9 @@
 // De app verstuurt nooit iets. Hij opent je mail of kopieert de tekst.
 
 import { useState } from '../vendor/hooks.js';
-import { html, Md, Leeg } from './onderdelen.js';
+import { html, Md, Leeg, PaginaKnop, VanafRegel } from './onderdelen.js';
 import { conceptStatus, reactiesOp, CONCEPT_KLAAR } from './model.js';
-import { wanneer, kopieer, veiligeUrl, meervoud } from './util.js';
+import { wanneer, kopieerConcept, veiligeUrl, meervoud, platteTekst } from './util.js';
 
 const KANAAL_LABEL = {
   mail: 'MAIL', contactformulier: 'CONTACTFORMULIER',
@@ -46,12 +46,12 @@ function Concept({ team, c, s, ctx }) {
   const naam = team.cfg.naam;
 
   const mailto = isMail && c.adres
-    ? `mailto:${encodeURIComponent(c.adres).replace(/%40/g, '@')}?subject=${encodeURIComponent(c.onderwerp || '')}&body=${encodeURIComponent(c.tekst || '')}`
+    ? `mailto:${encodeURIComponent(c.adres).replace(/%40/g, '@')}?subject=${encodeURIComponent(c.onderwerp || '')}&body=${encodeURIComponent(platteTekst(c.tekst))}`
     : null;
   const gmail = gmailLink(c);
 
   const kopie = async () => {
-    const ok = await kopieer(c.tekst || '');
+    const ok = await kopieerConcept(c.tekst || '');
     setGekopieerd(ok);
     if (ok) setTimeout(() => setGekopieerd(false), 2500);
     if (!ok) ctx.toon('Kopiëren lukte niet. Selecteer de tekst zelf.', 'fout');
@@ -104,6 +104,7 @@ function Concept({ team, c, s, ctx }) {
     ${c.adres ? html`<div class="concept-regel"><b>${isMail ? 'Adres' : 'Profiel of formulier'}:</b> ${adresUrl ? html`<a href=${adresUrl} target="_blank" rel="noopener noreferrer">${c.adres}</a>` : c.adres}</div>` : null}
     ${c.onderwerp ? html`<div class="concept-regel"><b>Onderwerp:</b> ${c.onderwerp}</div>` : null}
     ${c.reden ? html`<div class="concept-reden">Waarom: ${c.reden}</div>` : null}
+    ${status === CONCEPT_KLAAR ? html`<${VanafRegel} c=${c} />` : null}
     <div class=${'concept-tekst' + (open || !lang ? '' : ' kort')}><${Md} tekst=${c.tekst} /></div>
     ${lang ? html`<button type="button" class="link" onClick=${() => setOpen(!open)}>${open ? 'Minder' : 'Toon alles'}</button>` : null}
     ${bron ? html`<div class="concept-bron">Adres gevonden op: <a href=${bron} target="_blank" rel="noopener noreferrer">${bron.replace(/^https?:\/\//, '').slice(0, 60)}</a></div>` : null}
@@ -115,6 +116,7 @@ function Concept({ team, c, s, ctx }) {
       ${isMail ? html`<button type="button" class="knop" onClick=${kopie}>${gekopieerd ? 'Gekopieerd' : 'Kopieer tekst'}</button>` : null}
       <button type="button" class="knop" disabled=${bezig} onClick=${() => zet('verstuurd')}>Verstuurd</button>
       <button type="button" class="knop" onClick=${() => { setForm('aangepast'); setTekst(c.tekst || ''); }}>Aangepast verstuurd</button>
+      <${PaginaKnop} link=${paginaVan(team, c)} />
       <button type="button" class="knop zacht" onClick=${() => setForm('niet')}>Niet versturen</button>
     </div>` : null}
 
@@ -136,6 +138,14 @@ function Concept({ team, c, s, ctx }) {
       </div>
     </div>` : null}
   </div>`;
+}
+
+// De kennismakingslink bij een concept: uit de tekst, of anders die van de plek in contacten.csv.
+export function paginaVan(team, c) {
+  const uitTekst = (String(c?.tekst || '').match(/https:\/\/groove21\.nl\/kennismaking\/\?[^\s)\]]+/) || [])[0];
+  if (uitTekst) return uitTekst;
+  const r = c?.contact ? team.contacten.find((x) => x.id === c.contact) : null;
+  return r?.kennismakingslink || null;
 }
 
 // Het team zette het concept ook klaar in Gmail. De link opent dat concept, of anders de map Concepten.

@@ -2,9 +2,9 @@
 // Staat op de kaart en in het scoutrapport. De app verstuurt nooit zelf iets.
 
 import { useState } from '../vendor/hooks.js';
-import { html } from './onderdelen.js';
-import { kopieer, veiligeUrl } from './util.js';
-import { gmailLink } from './concepten.js';
+import { html, Md, PaginaKnop, VanafRegel } from './onderdelen.js';
+import { kopieer, kopieerConcept, veiligeUrl } from './util.js';
+import { gmailLink, paginaVan } from './concepten.js';
 
 export const KANAAL_KNOP = { contactformulier: 'Open formulier', formulier: 'Open formulier', 'dm-instagram': 'Open Instagram', 'dm-facebook': 'Open Facebook', 'dm-linkedin': 'Open LinkedIn' };
 
@@ -18,7 +18,7 @@ export function ConceptTaak({ team, ctx, c, plekNaam, email = '', opMelding }) {
   const herinnering = c.soort === 'herinnering';
 
   const kopie = async (tekst, wat) => {
-    const ok = await kopieer(tekst || '');
+    const ok = await (wat === 'tekst' ? kopieerConcept(tekst || '') : kopieer(tekst || ''));
     if (!ok) { ctx.toon('Kopiëren lukte niet. Selecteer de tekst zelf.', 'fout'); return; }
     setGekopieerd(wat);
     setTimeout(() => setGekopieerd((x) => (x === wat ? null : x)), 1800);
@@ -40,12 +40,14 @@ export function ConceptTaak({ team, ctx, c, plekNaam, email = '', opMelding }) {
   return html`<div class="pt">
     ${c.reden ? html`<div class="kr-taakreden"><b>Waarom ${team.cfg.naam} deze koos:</b> ${c.reden}</div>` : null}
     ${c.adres || c.onderwerp ? html`<div class="kr-taakmeta">${c.adres ? html`<div><b>Aan:</b> ${c.adres}</div>` : null}${c.onderwerp ? html`<div><b>Onderwerp:</b> ${c.onderwerp}</div>` : null}</div>` : null}
-    <div class="kr-taaktekst">${c.tekst}</div>
+    <${VanafRegel} c=${c} />
+    <div class="kr-taaktekst md-in"><${Md} tekst=${c.tekst || ''} /></div>
     <div class="knoppen">
       <button type="button" class="knop" onClick=${() => kopie(c.tekst, 'tekst')}>${gekopieerd === 'tekst' ? 'Gekopieerd' : 'Kopieer tekst'}</button>
       ${adres ? html`<button type="button" class="knop" onClick=${() => kopie(adres, 'adres')}>${gekopieerd === 'adres' ? 'Gekopieerd' : 'Kopieer adres'}</button>` : null}
       ${gmail ? html`<a class="knop" href=${gmail} target="_blank" rel="noopener noreferrer">Open in Gmail</a>` : null}
       ${link ? html`<a class="knop" href=${link} target="_blank" rel="noopener noreferrer">${KANAAL_KNOP[kanaal] || 'Open link'}</a>` : null}
+      <${PaginaKnop} link=${paginaVan(team, c)} />
       <button type="button" class="knop p" disabled=${bezig} onClick=${verstuur}>${herinnering ? 'Herinnering verstuurd' : 'Ik heb hem verstuurd'}</button>
     </div>
   </div>`;

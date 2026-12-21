@@ -2,7 +2,7 @@
 // De app schrijft alleen in het postvak, net als de kaart.
 
 import { useState, useMemo, useEffect, useRef } from '../vendor/hooks.js';
-import { html, Leeg } from './onderdelen.js';
+import { html, Leeg, PaginaKnop } from './onderdelen.js';
 import { maakPlekken, soortNaam, kmTekst } from './kaart-data.js';
 import { ConceptTaak } from './plek-taak.js';
 import { veiligeUrl, volgendeRun, dagNaam, datum, langeDatum, runTijd, wanneer } from './util.js';
@@ -403,6 +403,7 @@ function PlekPagina({ team, ctx, rapport, u, p, lijst }) {
         <div class="sc-label">Mijn voorstel</div>
         <div class="sc-voorstel">${KANAAL[u.kanaal]?.lang || u.kanaal}</div>
         ${u.kanaal_reden ? html`<p class="sc-sub">${u.kanaal_reden}</p>` : null}
+        ${p?.r?.kennismakingslink ? html`<div class="sc-pagina"><${PaginaKnop} link=${p.r.kennismakingslink} /></div>` : null}
         <${Keuze} team=${team} ctx=${ctx} rapport=${rapport} u=${u} p=${p} naam=${naam} groot=${true}
           opDoen=${c ? () => { klaarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); klaarRef.current?.querySelector('button')?.focus({ preventScroll: true }); } : null} />
       </aside>

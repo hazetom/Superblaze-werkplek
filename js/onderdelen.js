@@ -4,7 +4,7 @@ import { h } from '../vendor/preact.js';
 import { useState } from '../vendor/hooks.js';
 import htm from '../vendor/htm.js';
 import { Avatar } from './avatars.js';
-import { md, wanneer, volgendeRun, veiligeUrl, runTijd } from './util.js';
+import { md, wanneer, volgendeRun, veiligeUrl, runTijd, kennismakingsLink, nogNietVersturen, datumLang } from './util.js';
 import { antwoordOp, gelezen, ingetrokkenDoor } from './model.js';
 
 export const html = htm.bind(h);
@@ -135,6 +135,20 @@ function AntwoordForm({ team, b, ctx }) {
     <textarea rows="2" placeholder=${opties.length ? 'Kies hierboven, of schrijf je eigen antwoord' : 'Je antwoord'} value=${tekst} onInput=${(e) => setTekst(e.target.value)}></textarea>
     <div class="knoppen"><button type="button" class="knop p" disabled=${!kan} onClick=${stuur}>${bezig ? 'Bezig...' : keuze ? 'Verstuur je keuze' : 'Verstuur antwoord'}</button></div>
   </div>`;
+}
+
+// De knop naar de persoonlijke kennismakingspagina van een plek (Groovy). Zo ziet Tom wat de plek te zien krijgt.
+export function PaginaKnop({ link, klein = false }) {
+  const url = kennismakingsLink(link);
+  if (!url) return null;
+  return html`<a class=${'knop' + (klein ? ' klein' : '')} href=${url} target="_blank" rel="noopener noreferrer" title="Hun persoonlijke kennismakingspagina op groove21.nl">Bekijk hun pagina ↗</a>`;
+}
+
+// Een concept dat pas later de deur uit mag (versturen_vanaf).
+export function VanafRegel({ c }) {
+  const d = nogNietVersturen(c);
+  if (!d) return null;
+  return html`<div class="vanaf-regel" role="note"><b>Verstuur op of na ${datumLang(d)}.</b> Eerder leest bijna niemand zulke mail.</div>`;
 }
 
 export function Leeg({ titel, tekst }) {

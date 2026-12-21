@@ -2,7 +2,7 @@
 // de keuze van Groovy en wat Tom moet doen. De app schrijft alleen in het postvak.
 
 import { useState, useEffect, useMemo, useRef } from '../vendor/hooks.js';
-import { html, Md } from './onderdelen.js';
+import { html, Md, PaginaKnop } from './onderdelen.js';
 import { reactiesOp } from './model.js';
 import { kopieer, veiligeUrl, volgendeRun, wanneer, datum } from './util.js';
 import {
@@ -404,6 +404,7 @@ function Plek({ p, team, ctx, gesorteerd, run, sluit, kies, schrijfPlek }) {
 
     ${p.keuze && !todo ? html`<div class="kr-keuze"><b>Keuze ${p.keuze.nummer} van Groovy deze week.</b> ${p.keuze.reden}</div>` : null}
     ${scout ? html`<a class="kr-scoutlink" href=${scout.href}>Scoutrapport week ${weekNr(scout.week)}${scout.uitgelicht ? '' : ', ook gekozen'} ›</a>` : null}
+    ${r.kennismakingslink ? html`<div class="kr-pagina"><${PaginaKnop} link=${r.kennismakingslink} /><span class="sub">Wat ${p.naam} te zien krijgt</span></div>` : null}
 
     <div class="kr-blokje">
       ${magOpdracht ? html`<div class="kr-opdracht">

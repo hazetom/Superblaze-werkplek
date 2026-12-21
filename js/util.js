@@ -250,6 +250,54 @@ export async function kopieer(tekst) {
   }
 }
 
+// De persoonlijke kennismakingspagina van Groove 21 voor één plek (Groovy). Alleen deze vorm is een knop waard.
+export function kennismakingsLink(u) {
+  try {
+    const url = new URL(String(u || '').trim());
+    return url.origin === 'https://groove21.nl' && url.pathname === '/kennismaking/' && url.searchParams.get('voor') ? url.href : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+// Een concept kan een link hebben als [tekst](https://...). Platte tekst maakt daar "tekst: https://..." van.
+const MD_LINK = /\[([^\]\n]+)\]\((https:\/\/[^)\s]+)\)/g;
+export function platteTekst(tekst) {
+  return String(tekst || '').replace(MD_LINK, '$1: $2');
+}
+
+// Kopieert een concept zo dat de link in Gmail klikbaar blijft: als opgemaakte tekst, met platte tekst ernaast.
+export async function kopieerConcept(tekst) {
+  const plat = platteTekst(tekst);
+  if (!MD_LINK.test(String(tekst || ''))) return kopieer(plat);
+  MD_LINK.lastIndex = 0;
+  try {
+    const ontsnap = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const rijk = String(tekst).split(/\n{2,}/).map((a) => `<p>${ontsnap(a.trim()).replace(/\[([^\]\n]+)\]\((https:\/\/[^)\s]+)\)/g, (_, t, u) => `<a href="${u}">${t}</a>`).replace(/\n/g, '<br>')}</p>`).join('');
+    await navigator.clipboard.write([new ClipboardItem({
+      'text/html': new Blob([rijk], { type: 'text/html' }),
+      'text/plain': new Blob([plat], { type: 'text/plain' }),
+    })]);
+    return true;
+  } catch (e) {
+    return kopieer(plat);
+  }
+}
+
+// "versturen_vanaf" uit een concept: de datum als die nog in de toekomst ligt, anders null.
+export function nogNietVersturen(c, nu = new Date()) {
+  const d = String(c?.versturen_vanaf || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
+  const vandaag = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam' }).format(nu);
+  return d > vandaag ? d : null;
+}
+
+export function datumLang(iso) {
+  const [j, m, d] = String(iso).split('-').map(Number);
+  const dt = new Date(Date.UTC(j, m - 1, d, 12));
+  return new Intl.DateTimeFormat('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(dt);
+}
+
 export function veiligeUrl(u) {
   try {
     const url = new URL(u);

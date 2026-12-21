@@ -2,7 +2,7 @@
 // en bij Iris het weekrapport, de backlog en de wijzigingen.
 
 import { useState } from '../vendor/hooks.js';
-import { html, Leeg } from './onderdelen.js';
+import { html, Leeg, PaginaKnop } from './onderdelen.js';
 import { Avatar } from './avatars.js';
 import { runsDezeWeek, laatsteRun, verbruik } from './model.js';
 import { wanneer, veiligeUrl } from './util.js';
@@ -69,6 +69,7 @@ function Pijplijn({ team }) {
         ${r.organisatie && r.naam ? html`<div class="pk-sub">${r.naam}${r.functie ? `, ${r.functie}` : ''}</div>` : null}
         ${r.soort || r.plaats || r.spoor ? html`<div class="pk-sub">${[r.spoor, r.soort, r.plaats].filter(Boolean).join(' · ')}</div>` : null}
         ${r.volgende_stap ? html`<div class="pk-volgende">${r.volgende_stap}${r.volgende_datum ? `, ${r.volgende_datum}` : ''}</div>` : null}
+        ${r.kennismakingslink ? html`<div class="pk-pagina"><${PaginaKnop} link=${r.kennismakingslink} klein=${true} /></div>` : null}
       </div>`)}
     </section>`)}
     </div>

@@ -101,11 +101,15 @@ const bestanden = new Map(Object.entries({
       { id: 'bouwer', naam: 'Bouwer', project: 'Werkplek en systeem', rolTekst: 'De bouwer verbetert de werkplek', kleur: '#4A6382', gloed: '#C9D6E6', status: 'actief', statustekst: 'Op afroep, via #bouwen', model: 'Opus', ritme: [], taart: 0, link: null, kanalen: ['bouwen'], tabs: [] },
     ],
   }, null, 2),
+  // Het team van Groovy: twee helpers en het coachinglogboek (de verkenner werd deze week vaak ingezet).
+  '.claude/agents/groovy-verkenner.md': '---\nname: groovy-verkenner\ndescription: De verkenner van Groovy. Bekijkt één plek voor Groove 21. Schrijft niets en verzint niets. Gebruik hem in de weekrun, één opdracht per plek.\nmodel: haiku\ntools: Read\n---\n\nJe bent de verkenner.\n\n## Lessen van Groovy\n\n- Kijk eerst op de contactpagina.\n',
+  '.claude/agents/groovy-radar.md': '---\nname: groovy-radar\ndescription: De radar van Groovy. Zoekt eens per maand evenementen. Gebruik hem in de eerste weekrun van de maand.\nmodel: haiku\ntools: Read\n---\n\nJe bent de radar.\n\n## Lessen van Groovy\n\nNog geen.\n',
+  'teams/groovy/coaching.md': '# Coachinglogboek van Groovy\n\n' + [15, 16, 1, 1, 1, 1, 1, 1].map((d) => `- ${iso(new Date(nu.getTime() - d * 86400000)).slice(0, 10)} | groovy-verkenner | plek bekijken | bruikbaar | goed | geen`).join('\n') + '\n',
   'teams/groovy/stand.md': '# Stand van Groovy\n\nProef.\n',
   'teams/groovy/logboek.md': `- ${iso(gisteren).slice(0, 10)} 23:20 | Proefrun. |\n`,
   'teams/groovy/verwerkt.json': JSON.stringify({ postvak: {} }),
   'teams/groovy/berichten/2026-01-01T1200-groovy-1.json': JSON.stringify({ id: '2026-01-01T1200-groovy-1', team: 'groovy', kanaal: 'vragen', soort: 'vraag', datum: iso(gisteren), titel: 'Proefvraag', tekst: 'Klopt dit?', wacht_op_tom: true }),
-  'teams/groovy/te-versturen/2099-01-01-proef.md': '---\nid: 2099-01-01-proef\naan: Secretariaat\norganisatie: Proef\nkanaal: mail\nadres: info@voorbeeld.nl\nbron: https://voorbeeld.nl\nonderwerp: Proef\nsoort: eerste\ncontact: plek-2\nstatus: klaar\ngmail_account: proef@gmail.com\ngmail_concept: 18c2f5a3b4d6e7f8\n---\nHoi,\n\nProef.\n',
+  'teams/groovy/te-versturen/2099-01-01-proef.md': '---\nid: 2099-01-01-proef\naan: Secretariaat\norganisatie: Proef\nkanaal: mail\nadres: info@voorbeeld.nl\nbron: https://voorbeeld.nl\nonderwerp: Proef\nsoort: eerste\ncontact: plek-2\nstatus: klaar\ngmail_account: proef@gmail.com\ngmail_concept: 18c2f5a3b4d6e7f8\nversturen_vanaf: 2099-01-05\n---\nHoi,\n\nProef. [Bekijk jullie persoonlijke uitnodiging](https://groove21.nl/kennismaking/?voor=Proef&soort=restaurant&stad=Proefstad&site=voorbeeld.nl)\n',
   'teams/max/stand.md': '# Stand van Max\n',
   // Iris: twee weekrapporten (één cijfer ontbreekt), een besluit dat ze introk en een dat nog open staat.
   'teams/iris/stand.md': '# Stand van Iris\n',
@@ -135,11 +139,11 @@ const bestanden = new Map(Object.entries({
   'teams/coda/te-versturen/2099-01-02-proef.md': '---\nid: 2099-01-02-proef\naan: Studio\norganisatie: Proefstudio\nkanaal: mail\nadres: info@studio.nl\nbron: https://studio.nl\nonderwerp: Proef\nsoort: eerste\nspoor: componist\nsegment: gamestudio\ndeur: moment\nvariant: moment\nstatus: klaar\n---\nHoi,\n\nProef.\n',
   // Een lijst zoals die van Groovy: de 16 vaste kolommen, daarna extra kolommen, en veel plekken met status nieuw.
   'teams/groovy/contacten.csv': [
-    '"id","naam","functie","organisatie","soort","spoor","plaats","adres","kanaal","bron","datum_gevonden","status","laatste_contact","volgende_stap","volgende_datum","notitie","tier","tier_reden"',
-    '"cafe-proef","","","Café Proef","cafe","horeca","Apeldoorn","info@proef.nl","mail","https://proef.nl","2026-12-18","benaderd","2027-01-14","Herinnering","2027-01-24","","S","Live muziek op zondag"',
-    '"oud-huis","","","Het Oude Huis","cafe","horeca","Apeldoorn","","","https://oud.nl","2026-12-17","afgewezen","","","","","C","Dichtgezet"',
-    '"dicht-cafe","","","Dicht Café","cafe","horeca","Apeldoorn","","","https://dicht.nl","2026-12-18","gesloten","","","","","C","Gesloten"',
-    ...Array.from({ length: 250 }, (_, i) => `"plek-${i}","","","Plek ${i}, Proefstad","restaurant","horeca","Proefstad","info@plek${i}.nl","mail","https://plek${i}.nl","2026-12-18","nieuw","","","","","${'SAB'[i % 3]}","Reden ${i}"`),
+    '"id","naam","functie","organisatie","soort","spoor","plaats","adres","kanaal","bron","datum_gevonden","status","laatste_contact","volgende_stap","volgende_datum","notitie","tier","tier_reden","kennismakingslink"',
+    '"cafe-proef","","","Café Proef","cafe","horeca","Apeldoorn","info@proef.nl","mail","https://proef.nl","2026-12-18","benaderd","2027-01-14","Herinnering","2027-01-24","","S","Live muziek op zondag","https://groove21.nl/kennismaking/?voor=Caf%C3%A9+Proef&soort=cafe&stad=Apeldoorn&site=proef.nl"',
+    '"oud-huis","","","Het Oude Huis","cafe","horeca","Apeldoorn","","","https://oud.nl","2026-12-17","afgewezen","","","","","C","Dichtgezet",""',
+    '"dicht-cafe","","","Dicht Café","cafe","horeca","Apeldoorn","","","https://dicht.nl","2026-12-18","gesloten","","","","","C","Gesloten",""',
+    ...Array.from({ length: 250 }, (_, i) => `"plek-${i}","","","Plek ${i}, Proefstad","restaurant","horeca","Proefstad","info@plek${i}.nl","mail","https://plek${i}.nl","2026-12-18","nieuw","","","","","${'SAB'[i % 3]}","Reden ${i}",""`),
   ].join('\n') + '\n',
   // De kaart: verzonnen punten in de Noordzee, rond een verzonnen plaats. Een paar met een adres, de rest in het midden van de plaats.
   'teams/groovy/plekken-geo.json': JSON.stringify({
@@ -280,12 +284,27 @@ try {
   stap = '#te-versturen';
   await page.goto(`${basis}/#/t/groovy/k/te-versturen`);
   await page.getByText('Open in Gmail').first().waitFor({ timeout: 10000 });
+  await page.getByText('Verstuur op of na').first().waitFor({ timeout: 5000 });
+  if (!(await page.getByRole('link', { name: 'Bekijk hun pagina ↗' }).count())) fouten.push('#te-versturen: geen knop naar hun pagina');
+
+  stap = 'team van helpers';
+  if (await page.locator('.hp-rij').count() !== 0) fouten.push('Team: de helpers staan niet standaard ingeklapt');
+  await page.locator('.hp-kop').click();
+  if (await page.locator('.hp-rij').count() !== 2) fouten.push(`Team: ${await page.locator('.hp-rij').count()} helpers in plaats van 2`);
+  if (!(await page.locator('.hp-icoon').count())) fouten.push('Team: geen icoon bij de rol');
+  await page.locator('.hp-rij', { hasText: 'Verkenner' }).click();
+  await page.getByText('1 les van Groovy.').waitFor({ timeout: 5000 });
+  await page.getByText('Valt op:').waitFor({ timeout: 5000 });
+  await page.locator('.hp-rij', { hasText: 'Radar' }).click();
+  if (await page.getByText('Valt op:').count()) fouten.push('Team: verbruik van de radar staat er terwijl het niet opvalt');
+  await foto(page, 'team');
   await foto(page, 'te-versturen');
 
   stap = 'Pijplijn';
   await page.goto(`${basis}/#/t/groovy/tab/pijplijn`);
   await page.getByText('250 plekken uit het onderzoek nog niet benaderd, 1 gesloten').waitFor({ timeout: 10000 });
   if (await page.locator('.pijp-kaart').count() !== 2) fouten.push(`Pijplijn: ${await page.locator('.pijp-kaart').count()} kaarten in plaats van 2`);
+  if (await page.locator('.pk-pagina a').count() !== 1) fouten.push('Pijplijn: de knop naar hun pagina staat er niet bij Café Proef');
   await foto(page, 'pijplijn');
 
   stap = 'Contacten';
