@@ -13,8 +13,8 @@ const RELEVANT = [
   /^teams\/[a-z0-9-]+\/(stand\.md|logboek\.md|besluiten\.md|cijfers\.json|cijfers-reeks\.json|verwerkt\.json|contacten\.csv)$/,
   // Voor de kaart: waar de plekken liggen, de witte vlekken en de keuze van de week.
   /^teams\/[a-z0-9-]+\/(plekken-geo|witte-vlekken|keuze)\.json$/,
-  // Wat er per plek gebeurde, en hoe het was voor een klik van Tom (om terug te draaien).
-  /^teams\/[a-z0-9-]+\/(verloop\.csv|terugdraaien\.json)$/,
+  // Wat er per plek gebeurde en is afgesproken, en hoe het was voor een klik van Tom (om terug te draaien).
+  /^teams\/[a-z0-9-]+\/(verloop\.csv|terugdraaien\.json|afspraken\.json)$/,
   /^teams\/[a-z0-9-]+\/(berichten|postvak)\/[^/]+\.json$/,
   // Het scoutrapport van Groovy: één bestand per week.
   /^teams\/[a-z0-9-]+\/scout\/\d{4}-W\d{2}\.json$/,
@@ -94,7 +94,7 @@ export function bouwModel(teksten, shas = {}) {
       id: cfg.id, cfg, stand: '', logboek: '', besluiten: '', cijfers: null, reeks: null, verwerkt: {},
       berichten: [], postvak: [], concepten: [], contacten: [], fouten: [],
       geo: null, centrum: null, vlekken: null, keuze: null, scout: [], weekrapporten: [],
-      verloop: null, terug: null,
+      verloop: null, terug: null, afspraken: null,
     };
   }
 
@@ -117,6 +117,7 @@ export function bouwModel(teksten, shas = {}) {
     else if (rest === 'verwerkt.json') team.verwerkt = (parseJSON(tekst) || {}).postvak || {};
     else if (rest === 'contacten.csv') team.contacten = parseCSV(tekst);
     else if (rest === 'verloop.csv') team.verloop = parseCSV(tekst);
+    else if (rest === 'afspraken.json') team.afspraken = parseJSON(tekst)?.plekken || null;
     else if (rest === 'terugdraaien.json') team.terug = parseJSON(tekst) || null;
     else if (rest === 'plekken-geo.json') { const g = parseJSON(tekst); team.geo = g?.plekken || null; team.centrum = g?.centrum || null; }
     else if (rest === 'witte-vlekken.json') team.vlekken = parseJSON(tekst)?.vlekken || null;
@@ -203,6 +204,11 @@ export function openItems(team) {
   const vragen = team.berichten.filter((b) => wachtOpTom(b) && !antwoordOp(team, b.id) && !ingetrokkenDoor(team, b.id));
   const concepten = team.concepten.filter((c) => conceptStatus(team, c).status === CONCEPT_KLAAR);
   return { vragen, concepten, totaal: vragen.length + concepten.length };
+}
+
+// Groovy heeft een eigen indeling: een boekingskantoor in plaats van kanalen (indeling in bedrijf.json).
+export function isKantoor(team) {
+  return team?.cfg?.indeling === 'boekingskantoor' && Boolean(team.verloop);
 }
 
 export function openPerKanaal(team, kanaal) {

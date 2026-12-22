@@ -12,7 +12,9 @@ export const SLOT = 'niet-meer-benaderen';
 const KLAAR = 'klaar';
 const VERSTUURD = ['verstuurd', 'aangepast verstuurd'];
 // De klikken die puur administratie zijn. Een script zet ze binnen een paar minuten in de lijst, zonder AI.
-export const ADMIN_ACTIES = ['stand', 'optreden', 'optreden-vervallen', 'favoriet', 'terugdraaien'];
+export const ADMIN_ACTIES = ['stand', 'optreden', 'optreden-vervallen', 'optie', 'optie-vervallen', 'afspraak', 'favoriet', 'terugdraaien'];
+// Wat er per plek is afgesproken (afspraken.json).
+export const AFSPRAAK_VELDEN = ['aanleiding', 'datum', 'tijd', 'bezetting', 'prijs', 'open', 'geregeld'];
 
 const klein = (x) => String(x || '').toLowerCase().trim();
 const eenRegel = (x) => String(x || '').replace(/\s+/g, ' ').trim();
@@ -54,6 +56,21 @@ export function optredensUit(gebeurtenissen) {
   return lijst.slice().sort((a, b) => a.datum.localeCompare(b.datum));
 }
 
+// De opties van een plek, oudste dag eerst: een dag die vastgehouden wordt maar nog niet geboekt is. Een optreden op die dag,
+// een vervallen optie en elk nee maken er een eind aan. Zelfde regels als optiesVan in scripts/plek-lib.mjs.
+export function optiesUit(gebeurtenissen) {
+  let lijst = [];
+  for (const v of gebeurtenissen) {
+    if (['optie', 'optie-vervallen', 'optreden'].includes(v.soort)) lijst = lijst.filter((o) => o.datum !== v.datum);
+    else if (['nu-niet', 'niet-meer', 'past-niet'].includes(v.soort)) lijst = [];
+    if (v.soort === 'optie') lijst.push(v);
+  }
+  return lijst.sort((a, b) => a.datum.localeCompare(b.datum));
+}
+
+// Moet Tom hier nog antwoorden?
+const tomAanZet = (r) => (klein(r.status) === 'gereageerd' ? !/^wacht op hen/i.test(r.volgende_stap || '') : /^tom is aan zet/i.test(r.volgende_stap || ''));
+
 const cache = new WeakMap();
 
 // Geeft per team: rijen (id -> rij zoals hij nu is), verloop (id -> gebeurtenissen), concept (pad -> status door een klik)
@@ -68,7 +85,7 @@ function bereken(team) {
   const verwerkt = team.verwerkt || {};
   const rijen = new Map();
   for (const r of team.contacten || []) if (r.id) rijen.set(r.id, r);
-  const uit = { rijen, verloop: new Map(), concept: new Map(), wacht: new Set() };
+  const uit = { rijen, verloop: new Map(), concept: new Map(), wacht: new Set(), afspraken: new Map(Object.entries(team.afspraken || {})) };
   if (!team.verloop) return uit;
 
   const teruggedraaid = new Set(team.verloop.filter((v) => v.soort === 'teruggedraaid').map((v) => v.tekst));
@@ -130,6 +147,21 @@ function bereken(team) {
         Object.assign(op, { status: laatste ? 'raak' : 'in gesprek', volgende_datum: laatste, volgende_stap: laatste ? `Optreden op ${dagTekst(laatste)}` : `Optreden van ${nl} vervallen. Wacht op hen` });
         break;
       }
+      case 'optie':
+      case 'optie-vervallen': {
+        const nu = optiesUit(van(id));
+        if (g.soort === 'optie' && boekingen.some((o) => o.datum === g.datum)) return;
+        if (g.soort === 'optie-vervallen' && !nu.some((o) => o.datum === g.datum)) return;
+        const rest = nu.map((o) => o.datum).filter((d) => d !== g.datum).concat(g.soort === 'optie' ? g.datum : []).sort();
+        if (g.soort === 'optie') { op.laatste_contact = dagVan(klik); sluit(id, herinnering, klik); }
+        // Een geboekte plek blijft geboekt. Moet Tom nog antwoorden, dan blijft dat staan.
+        if (boekingen.length || r.status === 'raak') break;
+        op.volgende_datum = '';
+        if (tomAanZet(r)) break;
+        op.status = 'in gesprek';
+        op.volgende_stap = rest.length ? `Wacht op hen: optie op ${dagTekst(rest[0])}` : `Wacht op hen: de optie van ${nl} is vervallen`;
+        break;
+      }
       default:
     }
     zet(id, op);
@@ -149,6 +181,20 @@ function bereken(team) {
     uit.wacht.add(t.contact);
   };
 
+  // Wat Tom invulde bij De afspraak. Een lege waarde maakt het veld leeg.
+  const spraakAf = (klik) => {
+    const paren = Object.entries(klik.velden || {}).map(([k, v]) => [k, eenRegel(v)]);
+    if (!paren.length || paren.some(([k, v]) => !AFSPRAAK_VELDEN.includes(k) || v.length > 300 || (['datum', 'geregeld'].includes(k) && v && !isDag(v)))) return;
+    const a = { ...(uit.afspraken.get(klik.contact) || {}) };
+    const vanTom = new Set(a.van_tom || []);
+    for (const [k, v] of paren) {
+      if (v) { a[k] = v; vanTom.add(k); } else { delete a[k]; vanTom.delete(k); }
+    }
+    delete a.van_tom;
+    if (vanTom.size) a.van_tom = AFSPRAAK_VELDEN.filter((k) => vanTom.has(k));
+    uit.afspraken.set(klik.contact, a);
+  };
+
   const SOORT = { 'in gesprek': 'antwoord', 'nu-niet': 'nu-niet', [SLOT]: 'niet-meer', afgewezen: 'past-niet' };
   for (const p of open) {
     if (p.soort === 'plek' && ADMIN_ACTIES.includes(p.actie)) {
@@ -158,6 +204,7 @@ function bereken(team) {
       const r = rijen.get(p.contact);
       if (!r) continue;
       uit.wacht.add(p.contact);
+      if (p.actie === 'afspraak') { spraakAf(p); continue; }
       if (p.actie === 'favoriet') { zet(p.contact, { favoriet: p.waarde === 'aan' ? 'ja' : '' }); continue; }
       if (klein(r.status) === SLOT && p.waarde !== SLOT && !p.van_slot) continue;
       if (p.actie === 'stand') {
@@ -209,7 +256,7 @@ export function aantalOptredens(team) {
 export function laatsteKlik(team, id) {
   const plek = (team.postvak || []).filter((p) => p.soort === 'plek');
   const terug = new Set(plek.filter((p) => p.actie === 'terugdraaien').map((p) => p.waarde));
-  const lijst = plek.filter((p) => p.contact === id && ['stand', 'optreden', 'optreden-vervallen'].includes(p.actie) && !terug.has(p.id));
+  const lijst = plek.filter((p) => p.contact === id && ['stand', 'optreden', 'optreden-vervallen', 'optie', 'optie-vervallen'].includes(p.actie) && !terug.has(p.id));
   const k = lijst[lijst.length - 1];
   return k && (!team.verwerkt?.[k.id] || team.terug?.[k.id]) ? k : null;
 }

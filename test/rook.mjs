@@ -14,14 +14,16 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { laadPlaywright, vindChrome, nepGithub, serveer, nieuwVenster } from './nep.mjs';
 
-// De kaart heeft zijn eigen test met zijn eigen verzonnen plekken. Die loopt tegelijk.
-const kaartTest = new Promise((klaar) => {
+// De kaart en het boekingskantoor van Groovy hebben elk een eigen test met eigen verzonnen plekken. Die lopen tegelijk.
+const losseTest = (bestand) => new Promise((klaar) => {
   let uit = '';
-  const kind = spawn(process.execPath, [fileURLToPath(new URL('./kaart.mjs', import.meta.url))], { env: process.env });
+  const kind = spawn(process.execPath, [fileURLToPath(new URL(`./${bestand}`, import.meta.url))], { env: process.env });
   kind.stdout.on('data', (d) => { uit += d; });
   kind.stderr.on('data', (d) => { uit += d; });
   kind.on('close', (code) => klaar({ code, uit: uit.trim() }));
 });
+const kaartTest = losseTest('kaart.mjs');
+const kantoorTest = losseTest('kantoor.mjs');
 
 // ---------- de nep-repo ----------
 
@@ -632,6 +634,8 @@ try {
 
 const kaart = await kaartTest;
 if (kaart.code !== 0) fouten.push(kaart.uit || 'de kaarttest stopte zonder uitleg');
+const kantoor = await kantoorTest;
+if (kantoor.code !== 0) fouten.push(kantoor.uit || 'de kantoortest stopte zonder uitleg');
 
 if (fouten.length) {
   console.error('Rooktest mislukt:');
@@ -640,3 +644,4 @@ if (fouten.length) {
 }
 console.log('Rooktest geslaagd: Home, een kanaal, een bericht met snel antwoord, concepten, Pijplijn, Contacten, Cijfers, de Kaart (ook op de telefoon), het Scoutrapport, het Weekrapport en het dashboard Cijfers van Iris (zeven blokken, ook bevroren in het weekrapport), de Backlog en Wijzigingen van Iris, een ingetrokken besluit, #bouwen en Instellingen werken.');
 console.log(kaart.uit);
+console.log(kantoor.uit);

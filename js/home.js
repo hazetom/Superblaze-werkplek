@@ -2,7 +2,8 @@
 
 import { html, Ring, Teller, Bericht, Md } from './onderdelen.js';
 import { Avatar } from './avatars.js';
-import { openItems, doelVan, weekrapport, verbruik, laatsteRun } from './model.js';
+import { openItems, doelVan, weekrapport, verbruik, laatsteRun, isKantoor } from './model.js';
+import { openVoorTom } from './vandaag-data.js';
 import { begroeting, dagNaam, weekNummer, wanneer, volgendeRun, meervoud, runTijd } from './util.js';
 
 const STATUS_TEKST = { actief: 'Actief', wacht: 'Wacht', slaapt: 'Slaapt', pauze: 'Gepauzeerd' };
@@ -48,7 +49,7 @@ export function Home(ctx) {
 
 function Tegel({ team }) {
   const c = team.cfg;
-  const open = openItems(team);
+  const open = openVoorTom(team);
   const rood = open.vragen.some((b) => b.soort === 'besluit');
   const doel = doelVan(team);
   const actief = c.status === 'actief';
@@ -92,7 +93,7 @@ function Postvak(ctx) {
       <div class="rk-tekst">${rapport.titel || 'Je weekrapport staat klaar'}</div>
     </a>` : null}
     <div class="postvak-kop"><h2>Voor jou</h2><span class="sub">${totaal ? `${totaal} open` : 'Niets open'}</span></div>
-    ${concepten.map(({ t, n }) => html`<a class="regel-link" href=${`#/t/${t.id}/k/te-versturen`}>
+    ${concepten.map(({ t, n }) => html`<a class="regel-link" href=${isKantoor(t) ? `#/t/${t.id}` : `#/t/${t.id}/k/te-versturen`}>
       <${Avatar} team=${t.id} size=${30} />
       <div><div class="regel-label">TE VERSTUREN · ${t.cfg.naam.toUpperCase()}</div><div class="regel-titel">${meervoud(n, 'concept staat', 'concepten staan')} klaar</div></div>
     </a>`)}

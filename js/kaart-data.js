@@ -1,8 +1,8 @@
 // De gegevens achter de kaart van Groovy: plekken, standen, wat Tom moet doen, filters en sorteren.
 // Hier staat geen enkele plek of coördinaat. Alles komt uit de privérepo, via het model.
 
-import { conceptStatus, antwoordOp, wachtOpTom, CONCEPT_KLAAR } from './model.js';
-import { standVan, optredensUit, dagTekst, vandaagIso, isDag, SLOT } from './plek-stand.js';
+import { conceptStatus, antwoordOp, wachtOpTom, ingetrokkenDoor, CONCEPT_KLAAR } from './model.js';
+import { standVan, optredensUit, optiesUit, dagTekst, vandaagIso, isDag, SLOT } from './plek-stand.js';
 
 // ---------- vaste waarden ----------
 
@@ -19,6 +19,8 @@ export const GROEPEN = [
   { k: 'open', l: 'Nog niet benaderd', c: '#FFFFFF', rand: '#A9AFB8', t: '#3A3A3C', bg: '#EEF0F3', statussen: ['nieuw', 'gevonden', 'onderzocht'], i: '' },
 ];
 export const GROEP = Object.fromEntries(GROEPEN.map((g) => [g.k, g]));
+// Een optie is geen stand van een plek, maar heeft wel een kleur en een icoon: een dag die vastgehouden wordt.
+GROEP.optie = { k: 'optie', l: 'Optie', c: '#0E7C86', rand: '#0E7C86', t: '#0A4F56', bg: '#DDF1F3', statussen: [], i: 'M5 7h14v12H5zM5 11h14M9 4.5v4M15 4.5v4' };
 // De vijf standen in de rij boven de kaart, en de standen van plekken waar wij iets mee hebben.
 export const STANDEN = ['gesprek', 'geboekt', 'wacht', 'nuniet', 'stil'];
 export const ONS = [...STANDEN, 'nooit'];
@@ -70,7 +72,7 @@ export const TIER = { S: { l: 'Top', n: 4 }, A: { l: 'Goed', n: 3 }, B: { l: 'Ka
 export const sterren = (tier) => '★★★★'.slice(0, (TIER[tier] || { n: 0 }).n);
 export const LIVE = { ja: 'Ja, programmeert het', soms: 'Soms', nee: 'Nee', onbekend: 'Onbekend' };
 
-export const TODO_KOP = { concept: 'Bericht van Groovy, klaar om te versturen', herinnering: 'Herinnering van Groovy, klaar om te versturen', opnieuw: 'Nieuw bericht van Groovy, klaar om te versturen', reactie: 'Jij bent aan zet' };
+export const TODO_KOP = { check: 'De laatste check, klaar om te versturen', bedankje: 'Een bedankje, klaar om te versturen', concept: 'Bericht van Groovy, klaar om te versturen', herinnering: 'Herinnering van Groovy, klaar om te versturen', opnieuw: 'Nieuw bericht van Groovy, klaar om te versturen', reactie: 'Jij bent aan zet' };
 
 // Wat volgens de seizoenskalender van Groovy nu past, per maand (0 is januari).
 const NU = [
@@ -131,6 +133,8 @@ function gebeurtenisTekst(v, nu) {
     case 'van-slot': return 'Van het slot gehaald';
     case 'optreden': return `${v.datum > nu ? 'Geboekt' : 'Gespeeld'}${t ? `: ${t}` : ''}`;
     case 'optreden-vervallen': return 'Optreden vervallen';
+    case 'optie': return `Optie op deze dag${t ? `: ${t}` : ''}`;
+    case 'optie-vervallen': return 'Optie vervallen';
     case 'automatisch': return t || 'Automatisch antwoord';
     case 'niet-bezorgd': return t || 'De mail kwam terug';
     default: return zin(t || v.soort);
@@ -199,6 +203,7 @@ function bouwPlekken(team) {
     const klaar = groep === 'nooit' ? null : eigenConcepten.find(({ s }) => s.status === CONCEPT_KLAAR)?.c || null;
     const gebeurd = stand.verloop.get(r.id) || [];
     const optredens = optredensUit(gebeurd);
+    const opties = optiesUit(gebeurd).filter((o) => o.datum >= nu);
 
     // Geen antwoord rekenen we uit: lang geleden gemaild, niets terug, en er staat geen herinnering meer klaar.
     if (groep === 'wacht') {
@@ -237,6 +242,8 @@ function bouwPlekken(team) {
       slot: groep === 'nooit',
       ons: ONS.includes(groep),
       optredens,
+      opties,
+      afspraak: stand.afspraken.get(r.id) || {},
       gebeurd: verloopVan(gebeurd, nu),
       opdracht,
       opdrachtWacht: Boolean(opdrachtWacht),
@@ -257,7 +264,9 @@ function bouwPlekken(team) {
 // Moet Tom hier antwoorden? Geeft { bericht, open } of null. Een klaarstaand concept telt niet: dat staat in #te-versturen.
 function aanZetVan(team, p) {
   if (!['gesprek', 'geboekt', 'wacht', 'stil'].includes(p.groep)) return null;
-  const laatste = p.aanvragen[p.aanvragen.length - 1] || null;
+  // De laatste vraag telt. Een gewoon bericht erna (een antwoord op iets wat Tom vroeg) verandert niet wie er aan zet is.
+  const vragen = p.aanvragen.filter((b) => ['vraag', 'besluit'].includes(b.soort) && !ingetrokkenDoor(team, b.id));
+  const laatste = vragen[vragen.length - 1] || p.aanvragen[p.aanvragen.length - 1] || null;
   const beantwoord = laatste && antwoordOp(team, laatste.id);
   const stap = String(p.r.volgende_stap || '');
   const zij = /^wacht op hen/i.test(stap);
@@ -273,6 +282,7 @@ function aanZetVan(team, p) {
 // De stand in woorden voor het kaartje: bij een optreden ook of het nog komt of al geweest is.
 export function standTekst(p, nu = vandaagIso()) {
   const l = GROEP[p.groep].l;
+  if (p.groep === 'gesprek' && p.opties.length) return `${l}, optie op ${dagTekst(p.opties[0].datum)}`;
   if (p.groep !== 'geboekt' || !p.optredens.length) return l;
   const komt = p.optredens.find((o) => o.datum >= nu);
   const o = komt || p.optredens[p.optredens.length - 1];
@@ -295,7 +305,7 @@ export function hierna(p, nu = vandaagIso()) {
       const komt = p.optredens.find((o) => o.datum >= nu);
       return komt ? { kop: 'Hierna:', t: `Optreden op ${dagTekst(komt.datum)}` } : null;
     }
-    case 'gesprek': return { kop: 'Hierna:', t: !stap || /^wacht op hen/i.test(stap) ? 'Zij zijn aan zet' : stap };
+    case 'gesprek': return { kop: 'Hierna:', t: !stap || /^wacht op hen/i.test(stap) ? `Zij zijn aan zet${p.opties.length ? `, optie op ${dagTekst(p.opties[0].datum)}` : ''}` : stap };
     case 'wacht': return { kop: 'Hierna:', t: stap || 'Groovy houdt het antwoord in de gaten' };
     default:
       if (p.opdracht === 'benaderen') return { kop: 'Hierna:', t: 'Groovy schrijft een bericht' };
@@ -307,7 +317,7 @@ export function hierna(p, nu = vandaagIso()) {
 
 // Wat er het laatst gebeurde, in één korte regel voor de lijst.
 export function laatste(p, nu = vandaagIso()) {
-  const komt = p.gebeurd.find((v) => v.soort === 'optreden' && v.datum >= nu);
+  const komt = p.gebeurd.find((v) => v.soort === 'optreden' && v.datum >= nu) || p.gebeurd.find((v) => v.soort === 'optie' && p.opties.some((o) => o.datum === v.datum));
   const v = komt || p.gebeurd.filter((x) => x.datum <= nu).pop() || p.gebeurd[p.gebeurd.length - 1];
   if (!v) return '';
   return `${v.d}: ${v.t.replace(/ naar \S+@\S+/, '').replace(/^Antwoord: /, '')}`;

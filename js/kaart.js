@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from '../vendor/hooks.js';
 import { html, Md, PaginaKnop } from './onderdelen.js';
-import { reactiesOp, openItems } from './model.js';
+import { reactiesOp, openItems, isKantoor } from './model.js';
 import { kopieer, veiligeUrl, volgendeRun, wanneer, datum } from './util.js';
 import { laatsteKlik, vandaagIso, dagTekst, isDag, SLOT } from './plek-stand.js';
 import {
@@ -12,7 +12,7 @@ import {
   sterren, getal, kmTekst, middenVan, standTekst, hierna, laatste, groepeer, kortDag,
 } from './kaart-data.js';
 import { maakKaart, Pin } from './kaart-laag.js';
-import { ConceptTaak } from './plek-taak.js';
+import { ConceptTaak, plekSchrijver } from './plek-taak.js';
 import { scoutVan, weekNr } from './scout-data.js';
 
 const STAP = 24;
@@ -26,7 +26,7 @@ function Icoon({ fam, kleur = 'currentColor', maat = 20 }) {
 }
 
 // Een stand als rondje met zijn icoon. Dit is meteen de legenda.
-function Stip({ k, maat = 18 }) {
+export function Stip({ k, maat = 18 }) {
   const g = GROEP[k];
   const open = k === 'stil' || k === 'open';
   return html`<svg class="kr-stip" viewBox="0 0 24 24" width=${maat} height=${maat} aria-hidden="true">
@@ -36,12 +36,12 @@ function Stip({ k, maat = 18 }) {
   </svg>`;
 }
 
-function StandPil({ p }) {
+export function StandPil({ p }) {
   const g = GROEP[p.groep];
   return html`<span class="kr-pil" style=${`background:${g.bg};color:${g.t}`}><${Stip} k=${p.groep} maat=${14} />${g.l}</span>`;
 }
 
-function TierPil({ tier, lang }) {
+export function TierPil({ tier, lang }) {
   return html`<span class="kr-pil kr-tier" title=${`Tier ${tier}`}><span class="kr-sterren">${sterren(tier)}</span>${TIER[tier].l}${lang ? ` (${tier})` : ''}</span>`;
 }
 
@@ -101,7 +101,7 @@ export function Kaart({ team, ctx }) {
   const [hoe, setHoe] = useState('match');
   const [meer, setMeer] = useState(STAP);
   const [dicht, setDicht] = useState({ stil: true });
-  const [sel, setSel] = useState(null);
+  const [sel, setSel] = useState(() => (perId.has(ctx.route.sub?.[0]) ? ctx.route.sub[0] : null));
   // Een bol of een samengevoegde pin waar Tom op klikte: dan toont de lijst links die plekken.
   const [groep, setGroep] = useState(null);
   // Open je een plek uit de lijst, dan houden vorige en volgende die lijst vast.
@@ -147,6 +147,7 @@ export function Kaart({ team, ctx }) {
       if (weg) { k.weg(); return; }
       kaart.current = k;
       setKaartKlaar(true);
+      if (sel) k.naar(perId.get(sel));
     }).catch(() => setKaartFout(true));
     return () => { weg = true; kaart.current?.weg(); kaart.current = null; };
   }, []);
@@ -216,13 +217,7 @@ export function Kaart({ team, ctx }) {
 
   // ---------- schrijven naar het postvak ----------
   // Klikken op de kaart zijn administratie: een script zet ze binnen een paar minuten in de lijst. De rest leest Groovy.
-  const schrijfPlek = (p, actie, waarde = '', extra = {}) => {
-    const velden = Object.fromEntries(Object.entries(extra).filter(([, x]) => x !== '' && x !== undefined && x !== null));
-    const administratie = ['stand', 'optreden', 'optreden-vervallen', 'favoriet', 'terugdraaien'].includes(actie);
-    return ctx.schrijfPostvak(team.id, { soort: 'plek', contact: p.id, actie, waarde, ...velden },
-      `Tom: ${actie}${waarde ? ` ${waarde}` : ''} (${p.naam})`, [],
-      administratie ? 'Opgeslagen. Het staat binnen een paar minuten in de lijst van Groovy.' : 'Opgeslagen. Groovy verwerkt het bij zijn volgende run.');
-  };
+  const schrijfPlek = plekSchrijver(team, ctx);
 
   // ---------- kop ----------
   const doel = team.cijfers?.doel;
@@ -260,7 +255,7 @@ export function Kaart({ team, ctx }) {
       ${stuk(groepLijst)}`;
   } else {
     lijst = html`
-      ${klaar ? html`<a class="kr-klaarregel" href=${`#/t/${team.id}/k/te-versturen`}>${klaar === 1 ? '1 bericht klaar om te versturen' : `${klaar} berichten klaar om te versturen`} ›</a>` : null}
+      ${klaar ? html`<a class="kr-klaarregel" href=${isKantoor(team) ? `#/t/${team.id}/tab/vandaag` : `#/t/${team.id}/k/te-versturen`}>${klaar === 1 ? '1 bericht klaar om te versturen' : `${klaar} berichten klaar om te versturen`} ›</a>` : null}
       ${groepen.map((g) => html`<section class="kr-groep" key=${g.k}>
         <button type="button" class=${`kr-groepkop g-${g.k}`} aria-expanded=${!dicht[g.k]} onClick=${() => setDicht({ ...dicht, [g.k]: !dicht[g.k] })}>
           <span class="kr-pijl" aria-hidden="true">${dicht[g.k] ? '▸' : '▾'}</span>${g.l}<span class="kr-tel">${getal(g.plekken.length)}</span></button>
@@ -440,7 +435,6 @@ function Plek({ p, team, ctx, gesorteerd, run, sluit, kies, schrijfPlek }) {
   const [bezig, setBezig] = useState(false);
   const [gekopieerd, setGekopieerd] = useState(null);
   const [melding, setMelding] = useState(null);
-  const [notitie, setNotitie] = useState('');
   const [reactie, setReactie] = useState(null);
   const r = p.r;
   const zet = p.aanZet;
@@ -476,12 +470,6 @@ function Plek({ p, team, ctx, gesorteerd, run, sluit, kies, schrijfPlek }) {
     `Tom: reactie van ${p.naam}`).then(() => setReactie(null)), 'Doorgegeven. Groovy maakt een voorstel voor je antwoord.');
 
   const hist = geschiedenis(team, p);
-  const links = [
-    ['Website', r.website], ['Contactformulier', r.contactformulier], ['Facebook', r.facebook], ['Instagram', r.instagram],
-  ].map(([l, u]) => [l, veiligeUrl(u)]).filter(([, u]) => u);
-  const route = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([p.naam, r.bezoekadres, p.plaats].filter(Boolean).join(' '))}`;
-  const adres = [r.bezoekadres, r.postcode, p.plaats].filter(Boolean).join(', ');
-  const punt = { adres: 'Op het adres', postcode: 'Midden van de postcode', plaats: `Midden van ${p.plaats || 'de plaats'}: het adres is niet bekend`, geen: 'Nog geen punt op de kaart' }[p.precisie];
 
   return html`<aside class="kr-plek" aria-label=${p.naam}>
     <div class="kr-plekbalk">
@@ -497,6 +485,7 @@ function Plek({ p, team, ctx, gesorteerd, run, sluit, kies, schrijfPlek }) {
       <div>
         <h2 class="kr-pleknaam">${p.naam}</h2>
         <div class="sub">${soortNaam(p.soort)}${p.plaats ? ` · ${p.plaats}` : ''}${p.km != null && p.km >= 1 ? ` · ${kmTekst(p.km)}` : ''}</div>
+        ${isKantoor(team) ? html`<a class="link kr-dossier" href=${`#/t/${team.id}/tab/pijplijn/${encodeURIComponent(p.id)}`}>Open het dossier ›</a>` : null}
         <div class="kr-rijpillen"><${TierPil} tier=${p.tier} lang=${true} />${p.live === 'ja' ? html`<span class="kr-pil kr-live">Heeft live muziek</span>` : null}</div>
       </div>
     </div>
@@ -545,10 +534,39 @@ function Plek({ p, team, ctx, gesorteerd, run, sluit, kies, schrijfPlek }) {
     ${scout ? html`<a class="kr-scoutlink" href=${scout.href}>Scoutrapport week ${weekNr(scout.week)}${scout.uitgelicht ? '' : ', ook gekozen'} ›</a>` : null}
     ${r.kennismakingslink ? html`<div class="kr-pagina"><${PaginaKnop} link=${r.kennismakingslink} /><span class="sub">Wat ${p.naam} te zien krijgt</span></div>` : null}
 
+    <${OverPlek} p=${p} ctx=${ctx} />
+
+    <div class="kr-sectie">
+      <div class="kr-bloknaam">Geschiedenis</div>
+      ${hist.length ? html`<ul class="kr-hist">${hist.map((h) => html`<li><span class="kr-histdatum">${h.d}</span><span>${h.t}${h.wacht ? html` <span class="kr-wacht">wacht op Groovy</span>` : null}</span></li>`)}</ul>`
+        : html`<div class="sub">Nog geen contact gehad.</div>`}
+    </div>
+
+    <${Notitie} p=${p} bezig=${bezig} doe=${doe} schrijfPlek=${schrijfPlek} />
+  </aside>`;
+}
+
+// Hoe je een plek bereikt en wat we ervan weten. Staat op de kaart en in het dossier van een plek.
+export function OverPlek({ p, ctx }) {
+  const [gekopieerd, setGekopieerd] = useState(false);
+  const r = p.r;
+  const kopie = async (tekst) => {
+    if (!await kopieer(tekst || '')) { ctx.toon('Kopiëren lukte niet. Selecteer de tekst zelf.', 'fout'); return; }
+    setGekopieerd(true);
+    setTimeout(() => setGekopieerd(false), 1800);
+  };
+  const links = [
+    ['Website', r.website], ['Contactformulier', r.contactformulier], ['Facebook', r.facebook], ['Instagram', r.instagram],
+  ].map(([l, u]) => [l, veiligeUrl(u)]).filter(([, u]) => u);
+  const route = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([p.naam, r.bezoekadres, p.plaats].filter(Boolean).join(' '))}`;
+  const adres = [r.bezoekadres, r.postcode, p.plaats].filter(Boolean).join(', ');
+  const punt = { adres: 'Op het adres', postcode: 'Midden van de postcode', plaats: `Midden van ${p.plaats || 'de plaats'}: het adres is niet bekend`, geen: 'Nog geen punt op de kaart' }[p.precisie];
+
+  return html`
     <div class="kr-sectie">
       <div class="kr-bloknaam">Contact</div>
       ${p.email ? html`<div class="kr-mail"><span>✉</span><span class="kr-mailadres">${p.email}</span>
-        <button type="button" class="knop klein" onClick=${() => kopie(p.email, 'mail2')}>${gekopieerd === 'mail2' ? 'Gekopieerd' : 'Kopieer'}</button></div>`
+        <button type="button" class="knop klein" onClick=${() => kopie(p.email)}>${gekopieerd ? 'Gekopieerd' : 'Kopieer'}</button></div>`
         : html`<div class="sub">Geen openbaar mailadres. Gebruik het formulier of een DM.</div>`}
       <div class="kr-links">
         ${links.map(([l, u]) => html`<a class="knop klein" href=${u} target="_blank" rel="noopener noreferrer">${l} ↗</a>`)}
@@ -567,27 +585,23 @@ function Plek({ p, team, ctx, gesorteerd, run, sluit, kies, schrijfPlek }) {
         ${r.tier_reden ? html`<dt>Waarom tier ${p.tier}</dt><dd>${r.tier_reden}</dd>` : null}
       </dl>
       ${r.notitie ? html`<div class="kr-notitie"><b>Uit het onderzoek en de notities:</b> ${r.notitie}</div>` : null}
-    </div>
+    </div>`;
+}
 
-    <div class="kr-sectie">
-      <div class="kr-bloknaam">Geschiedenis</div>
-      ${hist.length ? html`<ul class="kr-hist">${hist.map((h) => html`<li><span class="kr-histdatum">${h.d}</span><span>${h.t}${h.wacht ? html` <span class="kr-wacht">wacht op Groovy</span>` : null}</span></li>`)}</ul>`
-        : html`<div class="sub">Nog geen contact gehad.</div>`}
-    </div>
-
-    <div class="kr-sectie">
+export function Notitie({ p, bezig, doe, schrijfPlek }) {
+  const [notitie, setNotitie] = useState('');
+  return html`<div class="kr-sectie">
       <label class="kr-bloknaam" for="kr-notitie">Notitie</label>
       <textarea id="kr-notitie" rows="3" placeholder="Bijvoorbeeld: kennen de eigenaar" value=${notitie} onInput=${(e) => setNotitie(e.target.value)}></textarea>
       <div class="knoppen"><button type="button" class="knop" disabled=${bezig || !notitie.trim()}
         onClick=${() => doe(() => schrijfPlek(p, 'notitie', '', { tekst: notitie.trim() }).then(() => setNotitie('')), 'Notitie bewaard. Groovy zet hem bij de plek.')}>Bewaar notitie</button></div>
-    </div>
-  </aside>`;
+    </div>`;
 }
 
 // ---------- Wat is er gebeurd? ----------
 
 const KLIK_NAAM = { 'in gesprek': 'Positief antwoord', 'nu-niet': 'Nu niet', afgewezen: 'Past niet bij ons', [SLOT]: 'Niet meer mailen' };
-const klikNaam = (k) => (k.actie === 'optreden' ? `Optreden op ${kortDag(k.waarde)}` : k.actie === 'optreden-vervallen' ? `Optreden van ${kortDag(k.waarde)} vervallen` : KLIK_NAAM[k.waarde] || k.waarde);
+const klikNaam = (k) => (k.actie === 'optreden' ? `Optreden op ${kortDag(k.waarde)}` : k.actie === 'optreden-vervallen' ? `Optreden van ${kortDag(k.waarde)} vervallen` : k.actie === 'optie' ? `Optie op ${kortDag(k.waarde)}` : k.actie === 'optie-vervallen' ? `Optie van ${kortDag(k.waarde)} vervallen` : KLIK_NAAM[k.waarde] || k.waarde);
 
 // Een datum een aantal maanden verder. 30 november plus 3 maanden is de laatste dag van februari.
 function overMaanden(iso, n) {
@@ -605,9 +619,9 @@ function KiesDatum({ keus, setKeus, eigen, setEigen, nu }) {
   </fieldset>`;
 }
 
-function Gebeurd({ p, team, bezig, doe, schrijfPlek }) {
+export function Gebeurd({ p, team, bezig, doe, schrijfPlek }) {
   const nu = vandaagIso();
-  const [form, setForm] = useState(null); // antwoord, nuniet, geboekt, nooit, slot
+  const [form, setForm] = useState(null); // antwoord, nuniet, optie, geboekt, nooit, slot
   const [aanZet, setAanZet] = useState('tom');
   const [tekst, setTekst] = useState('');
   const [keus, setKeus] = useState(null);
@@ -623,6 +637,9 @@ function Gebeurd({ p, team, bezig, doe, schrijfPlek }) {
   const zet = (actie, waarde, extra, klaar) => doe(() => schrijfPlek(p, actie, waarde, extra).then(() => { setForm(null); setTekst(''); setKeus(null); setDag(''); }), klaar);
   const terug = (extra, klaar) => zet('terugdraaien', klik.id, extra, klaar);
   const wat = tekst.trim();
+  // Staat er een optie, dan is dat meestal de dag die geboekt wordt.
+  const openGeboekt = () => { open('geboekt'); if (form !== 'geboekt') setDag(p.opties[0]?.datum || (p.afspraak.datum >= nu ? p.afspraak.datum : '') || ''); };
+  const openOptie = () => { open('optie'); if (form !== 'optie') setDag(p.afspraak.datum >= nu && !p.opties.some((o) => o.datum === p.afspraak.datum) ? p.afspraak.datum : ''); };
 
   if (p.slot) {
     const eigenKlik = klik && klik.actie === 'stand' && klik.waarde === SLOT;
@@ -641,7 +658,7 @@ function Gebeurd({ p, team, bezig, doe, schrijfPlek }) {
     </div>`;
   }
 
-  const knop = (k, welke, l, klikt) => html`<button type="button" class=${'kr-gknop' + (form === welke ? ' aan' : '')} aria-expanded=${klikt ? undefined : form === welke} disabled=${bezig} onClick=${klikt || (() => open(welke))}><${Stip} k=${k} maat=${20} />${l}</button>`;
+  const knop = (k, welke, l, klikt) => html`<button type="button" class=${'kr-gknop' + (form === welke ? ' aan' : '')} aria-expanded=${klikt ? undefined : form === welke} disabled=${bezig} onClick=${klikt || { geboekt: openGeboekt, optie: openOptie }[welke] || (() => open(welke))}><${Stip} k=${k} maat=${20} />${l}</button>`;
   const watZeiden = html`<label class="form-label" for="kr-wat">Wat zeiden ze? <span class="sub">mag leeg</span></label>
     <textarea id="kr-wat" rows="2" value=${tekst} onInput=${(e) => setTekst(e.target.value)}></textarea>`;
   const annuleer = html`<button type="button" class="knop" onClick=${() => setForm(null)}>Annuleer</button>`;
@@ -651,6 +668,7 @@ function Gebeurd({ p, team, bezig, doe, schrijfPlek }) {
     <div class="kr-gknoppen">
       ${knop('gesprek', 'antwoord', 'Positief antwoord')}
       ${knop('nuniet', 'nuniet', p.groep === 'nuniet' ? 'Nu niet: andere datum' : 'Nu niet')}
+      ${knop('optie', 'optie', p.opties.length ? 'Nog een optie' : 'Optie')}
       ${knop('geboekt', 'geboekt', p.optredens.length ? 'Nog een optreden' : 'Geboekt')}
       ${knop('nooit', 'nooit', 'Niet meer mailen')}
       ${p.groep === 'nee' ? null : knop('nee', 'nee', 'Past niet bij ons', () => zet('stand', 'afgewezen', {}, `Genoteerd: past niet bij ons.${gmail(true)}`))}
@@ -671,6 +689,15 @@ function Gebeurd({ p, team, bezig, doe, schrijfPlek }) {
       <div class="knoppen"><button type="button" class="knop p" disabled=${bezig || !vanafGoed} onClick=${() => zet('stand', 'nu-niet', { vanaf, tekst: wat }, `Genoteerd. Groovy laat deze plek met rust tot ${dagTekst(vanaf)}.${gmail(true)}`)}>Opslaan</button>${annuleer}</div>
     </div>` : null}
 
+    ${form === 'optie' ? html`<div class="kr-form">
+      <label class="form-label" for="kr-optiedag">Welke dag houden jullie vast?</label>
+      <input type="date" id="kr-optiedag" class="kr-datum" min=${nu} value=${dag} onInput=${(e) => setDag(e.target.value)} />
+      ${[...p.opties, ...p.optredens].some((o) => o.datum === dag) ? html`<div class="sub">Deze dag staat er al.</div>` : null}
+      <label class="form-label" for="kr-optietekst">Notitie <span class="sub">mag leeg</span></label>
+      <input type="text" id="kr-optietekst" placeholder="Bijvoorbeeld: zomerborrel, ze beslissen eind mei" value=${tekst} onInput=${(e) => setTekst(e.target.value)} />
+      <div class="knoppen"><button type="button" class="knop p" disabled=${bezig || !isDag(dag) || dag < nu || [...p.opties, ...p.optredens].some((o) => o.datum === dag)} onClick=${() => zet('optie', dag, { tekst: wat }, `Optie genoteerd: ${dagTekst(dag)}. Wordt het zeker, kies dan Geboekt.${gmail(false)}`)}>Opslaan</button>${annuleer}</div>
+    </div>` : null}
+
     ${form === 'geboekt' ? html`<div class="kr-form">
       <label class="form-label" for="kr-dag">Datum van het optreden</label>
       <input type="date" id="kr-dag" class="kr-datum" value=${dag} onInput=${(e) => setDag(e.target.value)} />
@@ -685,6 +712,8 @@ function Gebeurd({ p, team, bezig, doe, schrijfPlek }) {
       <div class="knoppen"><button type="button" class="knop p" disabled=${bezig} onClick=${() => zet('stand', SLOT, {}, `Op slot. Deze plek krijgt geen berichten meer.${gmail(true)}`)}>Ja, niet meer mailen</button>${annuleer}</div>
     </div>` : null}
 
+    ${p.opties.length ? html`<ul class="kr-optredens">${p.opties.map((o) => html`<li key=${'o' + o.datum}><span><b>Optie</b> ${dagTekst(o.datum)}${o.tekst ? `, ${o.tekst}` : ''}</span>
+      <button type="button" class="link" disabled=${bezig} onClick=${() => zet('optie-vervallen', o.datum, {}, `De optie van ${dagTekst(o.datum)} is vervallen.`)}>Vervallen</button></li>`)}</ul>` : null}
     ${p.optredens.length ? html`<ul class="kr-optredens">${p.optredens.map((o) => html`<li key=${o.datum + o.bron}><span><b>${o.datum >= nu ? 'Geboekt' : 'Gespeeld'}</b> ${dagTekst(o.datum)}${o.tekst ? `, ${o.tekst}` : ''}</span>
       <button type="button" class="link" disabled=${bezig} onClick=${() => zet('optreden-vervallen', o.datum, {}, `Het optreden van ${dagTekst(o.datum)} is vervallen.`)}>Vervallen</button></li>`)}</ul>` : null}
     ${klik ? html`<div class="kr-terugregel"><span class="sub">Laatste klik: ${klikNaam(klik)}</span><button type="button" class="link" disabled=${bezig} onClick=${() => terug({}, 'Teruggedraaid. Alles staat weer zoals het was.')}>Terugdraaien</button></div>` : null}
@@ -698,7 +727,7 @@ const ACTIE_TEKST = {
   notitie: (a) => `Notitie: ${a.tekst || ''}`,
 };
 
-function geschiedenis(team, p) {
+export function geschiedenis(team, p) {
   const uit = [];
   // Een datum zonder tijd (uit de lijst of het id van een concept) toont alleen de dag.
   const zet = (d, t, extra = {}) => {

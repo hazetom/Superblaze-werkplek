@@ -3,7 +3,9 @@
 import { useState, useEffect, useRef } from '../vendor/hooks.js';
 import { html, Bericht, Md, Teller, Leeg } from './onderdelen.js';
 import { Avatar } from './avatars.js';
-import { openItems, openPerKanaal, kanaalBerichten, logRegels, snelleLijn, viaGithub, kanExtraRun, extraRunVandaag } from './model.js';
+import { openPerKanaal, kanaalBerichten, logRegels, snelleLijn, viaGithub, kanExtraRun, extraRunVandaag, isKantoor } from './model.js';
+import { openVoorTom } from './vandaag-data.js';
+import { Kantoor } from './kantoor.js';
 import { wanneer, volgendeRun, ritmeTekst, veiligeUrl, runTijd, MAX_BIJLAGE, grootte, zelfdeDag, datum } from './util.js';
 import { Concepten } from './concepten.js';
 import { Tab, TAB_NAAM } from './tabs.js';
@@ -31,6 +33,7 @@ const STATUS = { actief: 'Actief', wacht: 'Wacht', slaapt: 'Slaapt', pauze: 'Gep
 export function Werkplek(ctx) {
   const { model, route } = ctx;
   const team = model.teams[route.team];
+  if (isKantoor(team)) return html`<${Kantoor} key=${team.id} team=${team} ctx=${ctx} />`;
   const c = team.cfg;
   const kanalen = c.kanalen?.length ? c.kanalen : ['updates', 'vragen', 'besluiten', 'advies'];
   const tabs = c.tabs || [];
@@ -54,7 +57,7 @@ export function Werkplek(ctx) {
   </div>`;
 }
 
-function Rail({ model, actief }) {
+export function Rail({ model, actief }) {
   return html`<nav class="rail glas" aria-label="Teams">
     <a class="rail-home" href="#/" aria-label="Alle teams" title="Alle teams">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2" fill="#fff"/><rect x="13" y="4" width="7" height="7" rx="2" fill="#fff"/><rect x="4" y="13" width="7" height="7" rx="2" fill="#fff"/><rect x="13" y="13" width="7" height="7" rx="2" fill="#fff"/></svg>
@@ -62,7 +65,7 @@ function Rail({ model, actief }) {
     <span class="rail-streep"></span>
     ${model.volgorde.map((id) => {
       const t = model.teams[id];
-      const open = openItems(t);
+      const open = openVoorTom(t);
       return html`<a class=${'rail-team' + (id === actief ? ' aan' : '')} href=${`#/t/${id}`} aria-label=${`${t.cfg.naam}, ${t.cfg.project}`} title=${`${t.cfg.naam}, ${t.cfg.project}`} style=${`--kleur:${t.cfg.kleur}`}>
         <${Avatar} team=${id} size=${40} slaapt=${t.cfg.status !== 'actief'} />
         <${Teller} n=${open.totaal} rood=${open.vragen.some((b) => b.soort === 'besluit')} />
@@ -111,7 +114,7 @@ function Zijbalk({ team, kanalen, actief, route, model, ctx }) {
 }
 
 // Eén extra run per dag. De werkplek zet een verzoek in het postvak, een GitHub Action start de taak.
-function NuAanDeSlag({ team, ctx }) {
+export function NuAanDeSlag({ team, ctx }) {
   const c = team.cfg;
   const [zeker, setZeker] = useState(false);
   const [bezig, setBezig] = useState(false);
@@ -201,7 +204,8 @@ function LeegKanaal({ team, kanaal, ctx }) {
   return html`<${Leeg} titel="Nog niets hier" tekst=${`${c.naam} zet hier iets neer zodra er iets is.`} />`;
 }
 
-function Schrijfvak({ team, kanaal, ctx }) {
+// gewoon: zonder de naam van het kanaal, voor een team waar Tom de kanalen niet ziet.
+export function Schrijfvak({ team, kanaal, ctx, gewoon = false }) {
   const [tekst, setTekst] = useState('');
   const [bestanden, setBestanden] = useState([]);
   const [bezig, setBezig] = useState(false);
@@ -250,7 +254,7 @@ function Schrijfvak({ team, kanaal, ctx }) {
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M16.5 6.5 8.4 14.6a2 2 0 0 0 2.8 2.8l8.1-8.1a4 4 0 0 0-5.7-5.7L5.5 11.7a6 6 0 0 0 8.5 8.5l6.4-6.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <input ref=${kiezer} type="file" multiple hidden onChange=${kies} />
-      <textarea ref=${vak} rows="1" placeholder=${`Bericht aan ${c.naam} in #${kanaal}`} value=${tekst}
+      <textarea ref=${vak} rows="1" placeholder=${gewoon ? `Bericht aan ${c.naam}` : `Bericht aan ${c.naam} in #${kanaal}`} value=${tekst}
         onInput=${(e) => { setTekst(e.target.value); e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 200) + 'px'; }}
         onKeyDown=${toets} aria-label=${`Bericht aan ${c.naam}`}></textarea>
       <button class="knop p" disabled=${!kan} onClick=${stuur}>${bezig ? (bestanden.length ? 'Uploaden…' : '…') : 'Stuur'}</button>
@@ -267,7 +271,7 @@ function Schrijfvak({ team, kanaal, ctx }) {
   </div>`;
 }
 
-function Achter({ soort, team }) {
+export function Achter({ soort, team }) {
   const titel = { logboek: 'Logboek', stand: 'Stand van zaken', besluiten: 'Besluiten' }[soort] || soort;
   let inhoud;
   if (soort === 'logboek') {

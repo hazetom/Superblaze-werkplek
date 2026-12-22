@@ -121,7 +121,7 @@ function TomBericht({ team, b, ctx }) {
   </article>`;
 }
 
-function Antwoord({ team, b, a, ctx }) {
+export function Antwoord({ team, b, a, ctx }) {
   const s = leesStatus(team, a, ctx);
   const keuze = (b.opties || []).find((o) => o.id === a.keuze);
   return html`<div class="antwoord">
@@ -132,7 +132,7 @@ function Antwoord({ team, b, a, ctx }) {
   </div>`;
 }
 
-function AntwoordForm({ team, b, ctx }) {
+export function AntwoordForm({ team, b, ctx }) {
   const opties = Array.isArray(b.opties) ? b.opties : [];
   const [keuze, setKeuze] = useState(null);
   const [tekst, setTekst] = useState('');
