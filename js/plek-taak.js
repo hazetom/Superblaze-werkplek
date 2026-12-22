@@ -4,7 +4,7 @@
 import { useState } from '../vendor/hooks.js';
 import { html, Md, PaginaKnop, VanafRegel } from './onderdelen.js';
 import { kopieer, kopieerConcept, veiligeUrl } from './util.js';
-import { gmailLink, paginaVan } from './concepten.js';
+import { gmailLink, paginaVan, MailNoot } from './concepten.js';
 import { conceptStatus, CONCEPT_KLAAR } from './model.js';
 import { standVan, SLOT } from './plek-stand.js';
 
@@ -51,6 +51,7 @@ export function ConceptTaak({ team, ctx, c, plekNaam, email = '', opMelding }) {
     ${c.adres || c.onderwerp ? html`<div class="kr-taakmeta">${c.adres ? html`<div><b>Aan:</b> ${c.adres}</div>` : null}${c.onderwerp ? html`<div><b>Onderwerp:</b> ${c.onderwerp}</div>` : null}</div>` : null}
     <${VanafRegel} c=${c} />
     <div class="kr-taaktekst md-in"><${Md} tekst=${c.tekst || ''} /></div>
+    <${MailNoot} team=${team} ctx=${ctx} c=${c} />
     <div class="knoppen">
       <button type="button" class="knop" onClick=${() => kopie(c.tekst, 'tekst')}>${gekopieerd === 'tekst' ? 'Gekopieerd' : 'Kopieer tekst'}</button>
       ${adres ? html`<button type="button" class="knop" onClick=${() => kopie(adres, 'adres')}>${gekopieerd === 'adres' ? 'Gekopieerd' : 'Kopieer adres'}</button>` : null}

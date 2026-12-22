@@ -954,6 +954,8 @@ tr.totaal td { font-weight: 700; border-bottom: none; }
 
 /* Groovy: de kennismakingspagina van een plek en de datum waarop een concept weg mag. */
 .vanaf-regel { margin: 8px 0; padding: 8px 12px; border-radius: 12px; background: #FFF1E7; color: #6B2A07; font-size: 13px; line-height: 1.4; }
+.mail-noot { margin: 8px 0; font-size: 13px; line-height: 1.4; color: var(--tekst-3); }
+.mail-noot.let-op { color: var(--tekst); font-weight: 600; }
 .kr-pagina, .sc-pagina { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
 .pk-pagina { margin-top: 8px; }
 

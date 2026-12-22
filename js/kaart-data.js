@@ -131,6 +131,8 @@ function gebeurtenisTekst(v, nu) {
     case 'van-slot': return 'Van het slot gehaald';
     case 'optreden': return `${v.datum > nu ? 'Geboekt' : 'Gespeeld'}${t ? `: ${t}` : ''}`;
     case 'optreden-vervallen': return 'Optreden vervallen';
+    case 'automatisch': return t || 'Automatisch antwoord';
+    case 'niet-bezorgd': return t || 'De mail kwam terug';
     default: return zin(t || v.soort);
   }
 }
@@ -298,6 +300,7 @@ export function hierna(p, nu = vandaagIso()) {
     default:
       if (p.opdracht === 'benaderen') return { kop: 'Hierna:', t: 'Groovy schrijft een bericht' };
       if (p.opdracht === 'overslaan') return { kop: 'Hierna:', t: 'Groovy slaat deze plek over' };
+      if (/^ander adres zoeken/i.test(stap)) return { kop: 'Hierna:', t: 'Groovy zoekt een ander adres' };
       return p.keuze ? { kop: '', t: `Keuze ${p.keuze.nummer} van Groovy deze week` } : null;
   }
 }
@@ -369,7 +372,10 @@ export function fase(p) {
   const had = (...soorten) => p.gebeurd.some((v) => soorten.includes(v.soort));
   if (p.groep === 'gesprek' || p.groep === 'nuniet' || had('antwoord', 'nu-niet', 'niet-meer')) return 2;
   if (p.groep === 'nooit') return 2;
-  if (p.groep === 'wacht' || p.groep === 'stil' || had('gemaild', 'herinnerd')) return 1;
+  if (p.groep === 'wacht' || p.groep === 'stil') return 1;
+  // Een mail die terugkwam, bereikte niemand.
+  const bericht = p.gebeurd.filter((v) => ['gemaild', 'herinnerd', 'niet-bezorgd'].includes(v.soort)).pop();
+  if (bericht && bericht.soort !== 'niet-bezorgd') return 1;
   return 0;
 }
 

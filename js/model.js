@@ -219,6 +219,11 @@ export function viaGithub(model) {
   return { snelle_lijn: false, vaste_runs: false, per_dag: 20, minuten_per_maand: 2000, ...(model?.bedrijf?.via_github || {}) };
 }
 
+// Houdt een script de mail van dit team bij? Dan ziet het team vanzelf wat Tom verstuurde (via_github.mail in bedrijf.json).
+export function houdtMailBij(model, teamId) {
+  return (viaGithub(model).mail || []).includes(teamId);
+}
+
 // Een extra run ("Nu aan de slag", in het scoutrapport "Nu uitvoeren"): kan het voor dit team?
 export function kanExtraRun(team, model) {
   const c = team.cfg;

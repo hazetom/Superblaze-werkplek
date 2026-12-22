@@ -457,8 +457,48 @@ const druk = () => deel('300 plekken', repo([...veel(), ...DATABASE()]), { viewp
   if (process.env.DEBUG_TEKST) console.log(JSON.stringify({ ...m, ms: Math.round(ms) }));
 });
 
+// ---------- de mail wordt bijgehouden ----------
+const post = () => {
+  const nep = repo([
+    benaderd({ id: 'terug', naam: 'Café Adres Weg', status: 'onderzocht', stap: 'Ander adres zoeken: de mail kwam terug', lat: 53.6, lon: 3.6, gebeurd: [[g(1), 'gemaild', ''], [g(1), 'niet-bezorgd', 'De mail naar info@terug.nl kwam terug']] }),
+    benaderd({ id: 'auto', naam: 'Café Met Vakantie', datum: dagIso(9), lat: 53.62, lon: 3.55, gebeurd: [[g(1), 'gemaild', ''], [g(1), 'automatisch', 'Automatisch antwoord: dicht tot maandag']] }),
+    benaderd({ id: 'beantwoord', naam: 'Hotel Beantwoord', status: 'in gesprek', stap: 'Wacht op hen (vandaag)', lat: 53.58, lon: 3.68, gebeurd: [[g(3), 'gemaild', ''], [g(1), 'antwoord', 'ze willen weten wat kan']] }),
+    { id: 'nieuw-mail', naam: 'Bistro Mail', lat: 53.64, lon: 3.62 }, { id: 'nieuw-form', naam: 'Bistro Formulier', lat: 53.62, lon: 3.65 },
+  ], {
+    'teams/groovy/te-versturen/2099-01-01-mail.md': concept('2099-01-01-mail', 'nieuw-mail'),
+    'teams/groovy/te-versturen/2099-01-01-form.md': concept('2099-01-01-form', 'nieuw-form').replace('kanaal: mail', 'kanaal: contactformulier').replace('adres: info@nieuw-form.nl', 'adres: https://nieuw-form.nl/contact'),
+    'teams/groovy/berichten/2026-12-22T1000-groovy-mail.json': JSON.stringify({ id: '2026-12-22T1000-groovy-mail', team: 'groovy', kanaal: 'aanvragen', soort: 'vraag', datum: new Date(Date.now() - 86400000).toISOString(), titel: 'Hotel Beantwoord wil meer weten', tekst: 'Ze willen weten wat kan.', contact: 'beantwoord', draad: '18c2f5a3b4d6e7f8', wacht_op_tom: false }),
+  });
+  const b = JSON.parse(nep.bestanden.get('bedrijf.json'));
+  b.via_github.mail = ['groovy'];
+  nep.zet('bedrijf.json', JSON.stringify(b));
+  return deel('Mail', nep, { viewport: { width: 1440, height: 860 } }, async ({ page, t, klopt, foto }) => {
+    t.stap = 'wie is aan zet';
+    await pin(page, 'auto').waitFor();
+    klopt(await pin(page, 'terug').count() === 0, 'een mail die terugkwam telt nog als benaderd');
+    klopt(await page.locator('.kaart-laag .kl-zet').count() === 0, 'Tom antwoordde al in Gmail, maar staat nog aan zet');
+    t.stap = 'automatisch antwoord';
+    await pin(page, 'auto').click();
+    await page.locator(':visible', { hasText: /^Automatisch antwoord: dicht tot maandag$/ }).first().waitFor();
+    await foto('mail-automatisch');
+    t.stap = 'uitleg bij een mail en bij een formulier';
+    await laag(page, /^Alle goede/).click();
+    await pin(page, 'nieuw-mail').click();
+    await page.getByText('Dan ziet Groovy dat vanzelf', { exact: false }).waitFor();
+    await foto('mail-concept');
+    await pin(page, 'nieuw-form').click();
+    await page.getByText('Dit gaat niet via Gmail', { exact: false }).waitFor();
+    await foto('mail-formulier');
+    t.stap = '#te-versturen';
+    await page.goto(`${basis}/#/t/groovy/k/te-versturen`);
+    await page.getByText('Wat je in Gmail verstuurt, ziet Groovy vanzelf', { exact: false }).waitFor();
+    klopt(await page.locator('.concept .mail-noot').count() === 1, 'de waarschuwing hoort alleen bij het formulier');
+    await foto('mail-te-versturen');
+  });
+};
+
 try {
-  await Promise.all([leeg(), knoppen(), gebeurd(), smal('Telefoon', 412, 915, { isMobile: true }), smal('Tablet', 800, 1000), druk()]);
+  await Promise.all([post(), leeg(), knoppen(), gebeurd(), smal('Telefoon', 412, 915, { isMobile: true }), smal('Tablet', 800, 1000), druk()]);
 } finally {
   await browser.close();
   stop();
@@ -468,4 +508,4 @@ if (fouten.length) {
   for (const f of fouten) console.error(`- ${f}`);
   process.exit(1);
 }
-console.log('Kaarttest geslaagd: leeg, negen en 300 plekken, alle knoppen en lagen, aanwijzen met muis en toetsenbord, telefoon en tablet, en elke knop onder Wat is er gebeurd?.');
+console.log('Kaarttest geslaagd: leeg, negen en 300 plekken, alle knoppen en lagen, aanwijzen met muis en toetsenbord, telefoon en tablet, wat er in de mail gebeurde, en elke knop onder Wat is er gebeurd?.');

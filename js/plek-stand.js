@@ -36,6 +36,14 @@ export function conceptStatus(team, concept) {
   return s.status === KLAAR ? anders : s;
 }
 
+// De dag van de herinnering, zoals herinneringOp in scripts/plek-lib.mjs: na tien dagen, en rond de jaarwisseling op 7 januari.
+export function herinneringOp(dag) {
+  const d = new Date(Date.parse(`${dag}T12:00:00Z`) + 10 * 86400000).toISOString().slice(0, 10);
+  const [j, md] = [Number(d.slice(0, 4)), d.slice(5)];
+  if (md >= '12-24') return `${j + 1}-01-07`;
+  return md <= '01-03' ? `${j}-01-07` : d;
+}
+
 // De actieve optredens in een lijst gebeurtenissen: ingevoerd en niet vervallen, oudste eerst.
 export function optredensUit(gebeurtenissen) {
   const lijst = gebeurtenissen.filter((v) => v.soort === 'optreden');
@@ -169,7 +177,7 @@ function bereken(team) {
       }
       const s = klein(r.status);
       if (['gereageerd', 'in gesprek', 'raak', 'benaderd', 'herinnerd', 'afgewezen', SLOT].includes(s) && !(s === 'benaderd' && soort === 'herinnerd')) continue;
-      zet(c.contact, { status: soort === 'herinnerd' ? 'herinnerd' : 'benaderd', laatste_contact: dag, volgende_datum: '', volgende_stap: soort === 'herinnerd' ? 'Laten rusten als er geen antwoord komt' : 'Herinnering na ongeveer tien dagen als er geen antwoord is' });
+      zet(c.contact, { status: soort === 'herinnerd' ? 'herinnerd' : 'benaderd', laatste_contact: dag, volgende_datum: soort === 'herinnerd' ? '' : herinneringOp(dag), volgende_stap: soort === 'herinnerd' ? 'Laten rusten als er geen antwoord komt' : `Herinnering op ${dagTekst(herinneringOp(dag))} als er geen antwoord is` });
     }
   }
   return uit;

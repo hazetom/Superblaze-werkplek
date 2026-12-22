@@ -3,13 +3,21 @@
 
 import { useState } from '../vendor/hooks.js';
 import { html, Md, Leeg, PaginaKnop, VanafRegel } from './onderdelen.js';
-import { conceptStatus, reactiesOp, CONCEPT_KLAAR } from './model.js';
+import { conceptStatus, reactiesOp, houdtMailBij, CONCEPT_KLAAR } from './model.js';
 import { wanneer, kopieerConcept, veiligeUrl, meervoud, platteTekst } from './util.js';
 
 const KANAAL_LABEL = {
   mail: 'MAIL', contactformulier: 'CONTACTFORMULIER',
   'dm-instagram': 'DM · INSTAGRAM', 'dm-linkedin': 'DM · LINKEDIN', 'dm-facebook': 'DM · FACEBOOK', dm: 'DM',
 };
+
+// Wat het team vanzelf ziet en wat niet. Een mail die via Gmail gaat, ziet het script. Een formulier of DM nooit.
+export function MailNoot({ team, ctx, c }) {
+  if (!houdtMailBij(ctx.model, team.id)) return null;
+  const naam = team.cfg.naam;
+  if ((c.kanaal || 'mail').toLowerCase() === 'mail') return html`<p class="mail-noot">Verstuur je hem in Gmail? Dan ziet ${naam} dat vanzelf.</p>`;
+  return html`<p class="mail-noot let-op">Dit gaat niet via Gmail, dus ${naam} ziet het niet. Druk na het versturen zelf op de knop.</p>`;
+}
 
 export function Concepten({ team, ctx }) {
   const [filter, setFilter] = useState('klaar');
@@ -29,7 +37,7 @@ export function Concepten({ team, ctx }) {
     </div>
     ${lijst.length ? lijst.map(({ c, s }) => html`<${Concept} key=${c.pad} team=${team} c=${c} s=${s} ctx=${ctx} />`)
       : html`<p class="rustig">${filter === 'klaar' ? 'Niets meer te versturen.' : 'Nog niets.'}</p>`}
-    ${filter === 'klaar' && klaar.length ? html`<p class="rustig">${meervoud(klaar.length, 'concept', 'concepten')}. Markeer na het versturen wat je deed, dan weet ${team.cfg.naam} het bij de volgende run.</p>` : null}
+    ${filter === 'klaar' && klaar.length ? html`<p class="rustig">${meervoud(klaar.length, 'concept', 'concepten')}. ${houdtMailBij(ctx.model, team.id) ? `Wat je in Gmail verstuurt, ziet ${team.cfg.naam} vanzelf. Bij een formulier of DM druk je zelf op Verstuurd.` : `Markeer na het versturen wat je deed, dan weet ${team.cfg.naam} het bij de volgende run.`}</p>` : null}
   </div>`;
 }
 
@@ -109,6 +117,7 @@ function Concept({ team, c, s, ctx }) {
     ${lang ? html`<button type="button" class="link" onClick=${() => setOpen(!open)}>${open ? 'Minder' : 'Toon alles'}</button>` : null}
     ${bron ? html`<div class="concept-bron">Adres gevonden op: <a href=${bron} target="_blank" rel="noopener noreferrer">${bron.replace(/^https?:\/\//, '').slice(0, 60)}</a></div>` : null}
 
+    ${status === CONCEPT_KLAAR && !form && !isMail ? html`<${MailNoot} team=${team} ctx=${ctx} c=${c} />` : null}
     ${status === CONCEPT_KLAAR && !form ? html`<div class="knoppen">
       ${gmail ? html`<a class="knop p" href=${gmail} target="_blank" rel="noopener noreferrer" title=${`Het concept staat klaar in ${c.gmail_account}`}>Open in Gmail</a>` : null}
       ${mailto ? html`<a class=${'knop' + (gmail ? '' : ' p')} href=${mailto}>Open in je mail</a>` : null}
