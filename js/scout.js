@@ -303,6 +303,10 @@ function Keuze({ team, ctx, rapport, u, p, naam, hele, groot, opDoen }) {
     schrijf('benaderen');
   };
 
+  // Op slot: geen concept en geen knop om een bericht te laten schrijven.
+  if (p?.slot) return html`<div class=${'sc-gekozen' + (groot ? ' groot' : '')} role="status"><div><b>Deze plek staat op slot.</b> <span class="sc-sub">Ze vroegen om geen berichten meer.</span></div>
+    ${hele ? html`<div class="sc-gekozen-knoppen"><a class="sc-link sc-hele" href=${hele}>Hele rapport</a></div>` : null}</div>`;
+
   if (toonKeuze) {
     const magTerug = ['benaderen', 'anders', 'overslaan'].includes(k.soort) && k.entry;
     return html`<div class=${'sc-gekozen' + (groot ? ' groot' : '')} role="status">
@@ -412,6 +416,7 @@ function PlekPagina({ team, ctx, rapport, u, p, lijst }) {
         <h2 class="sc-h3">Klaar voor jou</h2>
         ${c && conceptStatus(team, c).status === CONCEPT_KLAAR ? html`<div class="sc-sub">${KANAAL[u.kanaal]?.lang || ''}${c.onderwerp ? ` · "${c.onderwerp}"` : ''}</div>
           <${ConceptTaak} team=${team} ctx=${ctx} c=${c} plekNaam=${naam} email=${p?.email} />`
+          : p?.slot ? html`<p class="sc-sub">Deze plek staat op slot: niet meer mailen.</p>`
           : c ? html`<div class="sc-sub">Status: ${conceptStatus(team, c).status}</div><div class="kr-taaktekst">${c.tekst}</div>`
           : html`<p class="sc-sub">Het concept volgt. ${team.cfg.naam} schrijft het zodra hij weer concepten mag maken, of eerder als je op Doen drukt.</p>`}
       </section>

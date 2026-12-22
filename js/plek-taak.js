@@ -5,6 +5,8 @@ import { useState } from '../vendor/hooks.js';
 import { html, Md, PaginaKnop, VanafRegel } from './onderdelen.js';
 import { kopieer, kopieerConcept, veiligeUrl } from './util.js';
 import { gmailLink, paginaVan } from './concepten.js';
+import { conceptStatus, CONCEPT_KLAAR } from './model.js';
+import { standVan, SLOT } from './plek-stand.js';
 
 export const KANAAL_KNOP = { contactformulier: 'Open formulier', formulier: 'Open formulier', 'dm-instagram': 'Open Instagram', 'dm-facebook': 'Open Facebook', 'dm-linkedin': 'Open LinkedIn' };
 
@@ -28,7 +30,7 @@ export function ConceptTaak({ team, ctx, c, plekNaam, email = '', opMelding }) {
     setBezig(true);
     try {
       await ctx.schrijfPostvak(team.id, { soort: 'concept-status', op: c.pad, status: 'verstuurd' },
-        `Tom: verstuurd (${c.organisatie || plekNaam})`, [], `Opgeslagen. ${team.cfg.naam} zet de plek bij zijn volgende run op Wacht op antwoord.`);
+        `Tom: verstuurd (${c.organisatie || plekNaam})`, [], team.verloop ? 'Opgeslagen. De plek staat nu op de kaart.' : `Opgeslagen. ${team.cfg.naam} zet de plek bij zijn volgende run op Wacht op antwoord.`);
       opMelding?.(herinnering ? `Herinnering verstuurd. ${team.cfg.naam} laat deze plek nu rusten tot er antwoord komt.` : 'Verstuurd. De stand staat nu op Wacht op antwoord.');
     } catch (e) {
       /* de app toont de fout al */
@@ -36,6 +38,13 @@ export function ConceptTaak({ team, ctx, c, plekNaam, email = '', opMelding }) {
       setBezig(false);
     }
   };
+
+  // Staat de plek op slot, dan is er geen bericht meer. Een concept dat niet meer klaarstaat, kun je lezen maar niet nog eens afvinken.
+  if (standVan(team).rijen.get(c.contact)?.status === SLOT) return html`<div class="pt"><p class="sub">Deze plek staat op slot: niet meer mailen. Er gaat geen bericht meer heen.</p></div>`;
+  const { status } = conceptStatus(team, c);
+  if (status !== CONCEPT_KLAAR) {
+    return html`<div class="pt"><div class="kr-taakreden">Dit bericht staat op "${status}".</div><div class="kr-taaktekst md-in"><${Md} tekst=${c.tekst || ''} /></div></div>`;
+  }
 
   return html`<div class="pt">
     ${c.reden ? html`<div class="kr-taakreden"><b>Waarom ${team.cfg.naam} deze koos:</b> ${c.reden}</div>` : null}

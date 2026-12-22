@@ -2,6 +2,9 @@
 // GitHub is de enige bron. De app onthoudt alleen bestanden die al eens zijn opgehaald.
 
 import { parseJSON, parseFrontmatter, parseCSV, datum, beginVanWeek, zelfdeDag } from './util.js';
+import { conceptStatus, aantalOptredens } from './plek-stand.js';
+
+export { conceptStatus };
 
 const CACHE = 'sb:blob:';
 
@@ -10,6 +13,8 @@ const RELEVANT = [
   /^teams\/[a-z0-9-]+\/(stand\.md|logboek\.md|besluiten\.md|cijfers\.json|cijfers-reeks\.json|verwerkt\.json|contacten\.csv)$/,
   // Voor de kaart: waar de plekken liggen, de witte vlekken en de keuze van de week.
   /^teams\/[a-z0-9-]+\/(plekken-geo|witte-vlekken|keuze)\.json$/,
+  // Wat er per plek gebeurde, en hoe het was voor een klik van Tom (om terug te draaien).
+  /^teams\/[a-z0-9-]+\/(verloop\.csv|terugdraaien\.json)$/,
   /^teams\/[a-z0-9-]+\/(berichten|postvak)\/[^/]+\.json$/,
   // Het scoutrapport van Groovy: één bestand per week.
   /^teams\/[a-z0-9-]+\/scout\/\d{4}-W\d{2}\.json$/,
@@ -89,6 +94,7 @@ export function bouwModel(teksten, shas = {}) {
       id: cfg.id, cfg, stand: '', logboek: '', besluiten: '', cijfers: null, reeks: null, verwerkt: {},
       berichten: [], postvak: [], concepten: [], contacten: [], fouten: [],
       geo: null, centrum: null, vlekken: null, keuze: null, scout: [], weekrapporten: [],
+      verloop: null, terug: null,
     };
   }
 
@@ -110,6 +116,8 @@ export function bouwModel(teksten, shas = {}) {
     }
     else if (rest === 'verwerkt.json') team.verwerkt = (parseJSON(tekst) || {}).postvak || {};
     else if (rest === 'contacten.csv') team.contacten = parseCSV(tekst);
+    else if (rest === 'verloop.csv') team.verloop = parseCSV(tekst);
+    else if (rest === 'terugdraaien.json') team.terug = parseJSON(tekst) || null;
     else if (rest === 'plekken-geo.json') { const g = parseJSON(tekst); team.geo = g?.plekken || null; team.centrum = g?.centrum || null; }
     else if (rest === 'witte-vlekken.json') team.vlekken = parseJSON(tekst)?.vlekken || null;
     else if (rest === 'keuze.json') team.keuze = parseJSON(tekst) || null;
@@ -171,13 +179,11 @@ export function antwoordOp(team, berichtId) {
   return lijst[lijst.length - 1] || null;
 }
 
-export function conceptStatus(team, concept) {
-  const lijst = team.postvak.filter((p) => p.soort === 'concept-status' && p.op === concept.pad);
-  const laatste = lijst[lijst.length - 1];
-  if (laatste && !['beantwoord', 'afgerond'].includes(concept.status)) {
-    return { status: laatste.status, door: 'tom', datum: laatste.datum, tekst: laatste.tekst, entry: laatste };
-  }
-  return { status: concept.status, door: 'team' };
+// Het doel van een team. Bij Groovy telt een optreden zodra Tom het op de kaart invoerde.
+export function doelVan(team) {
+  const doel = team.cijfers?.doel;
+  const n = aantalOptredens(team);
+  return doel && n !== null ? { ...doel, huidig: n } : doel;
 }
 
 export function reactiesOp(team, concept) {

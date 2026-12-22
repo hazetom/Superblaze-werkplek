@@ -6,6 +6,7 @@ import { html, Leeg, PaginaKnop } from './onderdelen.js';
 import { Avatar } from './avatars.js';
 import { runsDezeWeek, laatsteRun, verbruik } from './model.js';
 import { wanneer, veiligeUrl } from './util.js';
+import { contactenNu } from './plek-stand.js';
 import { Kaart } from './kaart.js';
 import { Scoutrapport } from './scout.js';
 import { Weekrapport, SiteDoc } from './iris.js';
@@ -16,6 +17,10 @@ export const TAB_NAAM = { kaart: 'Kaart', scoutrapport: 'Scoutrapport', pijplijn
 const STAPPEN = [
   ['gevonden', 'Gevonden'], ['onderzocht', 'Onderzocht'], ['benaderd', 'Benaderd'], ['herinnerd', 'Herinnerd'],
   ['gereageerd', 'Gereageerd'], ['in gesprek', 'In gesprek'], ['raak', 'Raak'], ['afgewezen', 'Afgewezen'],
+];
+// Met een verloop (Groovy) staan een nee voor deze keer, ons eigen oordeel en het slot apart.
+const STAPPEN_VERLOOP = [
+  ...STAPPEN.filter(([id]) => id !== 'afgewezen'), ['nu-niet', 'Nu niet, later weer'], ['afgewezen', 'Past niet bij ons'], ['niet-meer-benaderen', 'Niet meer mailen'],
 ];
 
 export function Tab({ naam, team, ctx }) {
@@ -45,20 +50,22 @@ const statusVan = (r) => String(r.status || '').toLowerCase().trim();
 const getal = (n) => n.toLocaleString('nl-NL');
 const MAX_RIJEN = 200;
 
-function stapVan(status) {
+function stapVan(status, stappen = STAPPEN) {
   const s = String(status || '').toLowerCase().trim();
+  if (stappen.some(([id]) => id === s)) return s;
   if (s === 'geboekt') return 'raak';
   if (s === 'niet benaderen' || s === 'nee' || s === 'niet-meer-benaderen') return 'afgewezen';
-  return STAPPEN.some(([id]) => id === s) ? s : 'gevonden';
+  return 'gevonden';
 }
 
 function Pijplijn({ team }) {
-  const alle = team.contacten;
+  const alle = contactenNu(team);
+  const stappen = team.verloop ? STAPPEN_VERLOOP : STAPPEN;
   if (!alle.length) return html`<${Leeg} titel="Nog geen contacten" tekst=${`${team.cfg.naam} houdt de contacten bij in contacten.csv. Ze komen hier per stap te staan.`} />`;
   const rijen = alle.filter((r) => !NOG_NIET.includes(statusVan(r)));
   const nieuw = alle.filter((r) => statusVan(r) === 'nieuw').length;
   const dicht = alle.filter((r) => statusVan(r) === 'gesloten').length;
-  const groepen = STAPPEN.map(([id, label]) => ({ id, label, rijen: rijen.filter((r) => stapVan(r.status) === id) }));
+  const groepen = stappen.map(([id, label]) => ({ id, label, rijen: rijen.filter((r) => stapVan(r.status, stappen) === id) }));
   return html`<div>
     ${nieuw || dicht ? html`<p class="rustig pijp-noot">${[nieuw ? `${getal(nieuw)} plekken uit het onderzoek nog niet benaderd` : '', dicht ? `${getal(dicht)} gesloten` : ''].filter(Boolean).join(', ')}. Ze staan bij Contacten.</p>` : null}
     <div class="pijplijn">
@@ -77,7 +84,7 @@ function Pijplijn({ team }) {
 }
 
 function Contacten({ team }) {
-  const alle = team.contacten;
+  const alle = contactenNu(team);
   const metTier = alle.some((r) => r.tier);
   const lopend = alle.filter((r) => !NOG_NIET.includes(statusVan(r)));
   const [zoek, setZoek] = useState('');

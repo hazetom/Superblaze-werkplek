@@ -8,37 +8,20 @@
 //   SCHERMEN  een map: dan bewaart de test daar een schermafdruk van elk scherm.
 // Geeft "Rooktest geslaagd" of stopt met een fout en de reden.
 
-import http from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
-import { join, extname, normalize, dirname } from 'node:path';
+import { spawn } from 'node:child_process';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { laadPlaywright, vindChrome, nepGithub, serveer, nieuwVenster } from './nep.mjs';
 
-const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
-
-function laadPlaywright() {
-  const plekken = [process.env.PW_DIR, APP].filter(Boolean);
-  for (const p of plekken) {
-    try { return createRequire(join(p, 'noop.js'))('playwright-core'); } catch { /* volgende */ }
-  }
-  console.error('playwright-core niet gevonden. Installeer het met: npm install --prefix <map> playwright-core, en zet PW_DIR op die map.');
-  process.exit(2);
-}
-
-function vindChrome() {
-  const kandidaten = [
-    process.env.CHROME,
-    '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
-    'C:/Program Files/Google/Chrome/Application/chrome.exe',
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  ].filter(Boolean);
-  const pad = kandidaten.find((k) => existsSync(k));
-  if (!pad) { console.error('Chrome niet gevonden. Zet CHROME op het pad.'); process.exit(2); }
-  return pad;
-}
+// De kaart heeft zijn eigen test met zijn eigen verzonnen plekken. Die loopt tegelijk.
+const kaartTest = new Promise((klaar) => {
+  let uit = '';
+  const kind = spawn(process.execPath, [fileURLToPath(new URL('./kaart.mjs', import.meta.url))], { env: process.env });
+  kind.stdout.on('data', (d) => { uit += d; });
+  kind.stderr.on('data', (d) => { uit += d; });
+  kind.on('close', (code) => klaar({ code, uit: uit.trim() }));
+});
 
 // ---------- de nep-repo ----------
 
@@ -159,6 +142,7 @@ const bestanden = new Map(Object.entries({
         : { lat: 53.65, lon: 3.69, precisie: 'plaats', km: 7.6, woonplaats: 'Proefstad', zoek: 'x' }]),
     ]),
   }),
+  'teams/groovy/verloop.csv': 'contact,datum,soort,tekst,bron\n"cafe-proef","2027-01-14","gemaild","Gemaild naar info@proef.nl","gmail"\n',
   'teams/groovy/witte-vlekken.json': JSON.stringify({ uitleg: 'Proef', straal_km: 30, vlekken: [{ naam: 'Leegdorp', gemeente: 'Proef', provincie: 'Gelderland', lat: 53.7, lon: 3.5, km: 12.9, adressen: 900 }], woonplaatsen_binnen_straal: 1 }),
   'teams/groovy/keuze.json': JSON.stringify({ week: '2026-W53', plekken: [{ id: 'plek-1', nummer: 1, reden: 'Proefreden voor de keuze' }] }),
   // Het scoutrapport: twee uitgelicht (één met concept, één met een foto die niet laadt), één ook gekozen, en een eerdere week.
@@ -175,56 +159,9 @@ const bestanden = new Map(Object.entries({
   'teams/bouwer/verwerkt.json': JSON.stringify({ postvak: {} }),
 }));
 
-let teller = 0;
-const shaVan = new Map();
-const sha = (pad) => { if (!shaVan.has(pad)) shaVan.set(pad, String(++teller).padStart(40, '0')); return shaVan.get(pad); };
-const geschreven = [];
-
-async function github(route) {
-  const req = route.request();
-  const url = new URL(req.url());
-  const p = decodeURIComponent(url.pathname);
-  const json = (status, body) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-  if (/^\/repos\/[^/]+\/[^/]+$/.test(p)) return json(200, { name: 'Superblaze', default_branch: 'main', permissions: { push: true } });
-  if (p.includes('/git/trees/')) return json(200, { tree: [...bestanden.keys()].map((pad) => ({ path: pad, type: 'blob', sha: sha(pad) })) });
-  const blob = p.match(/\/git\/blobs\/(\w+)$/);
-  if (blob) {
-    const pad = [...shaVan.entries()].find(([, s]) => s === blob[1])?.[0];
-    return pad ? json(200, { content: Buffer.from(bestanden.get(pad)).toString('base64') }) : json(404, { message: 'Not Found' });
-  }
-  const inhoud = p.match(/\/contents\/(.+)$/);
-  if (inhoud) {
-    const pad = inhoud[1];
-    if (req.method() === 'PUT') {
-      const body = JSON.parse(req.postData() || '{}');
-      bestanden.set(pad, Buffer.from(body.content, 'base64').toString('utf8'));
-      shaVan.delete(pad);
-      geschreven.push(pad);
-      return json(201, { content: { path: pad, sha: sha(pad) } });
-    }
-    if (!bestanden.has(pad)) return json(404, { message: 'Not Found' });
-    return json(200, { sha: sha(pad), content: Buffer.from(bestanden.get(pad)).toString('base64') });
-  }
-  return json(404, { message: 'Not Found' });
-}
-
-// ---------- de app serveren ----------
-
-const server = http.createServer(async (req, res) => {
-  let pad = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '');
-  if (!pad || pad.endsWith('/') || pad.endsWith('\\')) pad += 'index.html';
-  if (pad.startsWith('..')) { res.writeHead(403); return res.end(); }
-  try {
-    const data = await readFile(join(APP, pad));
-    res.writeHead(200, { 'content-type': TYPES[extname(pad)] || 'application/octet-stream', 'cache-control': 'no-store' });
-    res.end(data);
-  } catch {
-    res.writeHead(404);
-    res.end();
-  }
-});
-await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const basis = `http://127.0.0.1:${server.address().port}`;
+const nep = nepGithub(bestanden);
+const { geschreven } = nep;
+const { basis, stop } = await serveer();
 
 // ---------- de test ----------
 
@@ -238,11 +175,7 @@ let nr = 0;
 let page;
 const foto = async (page, naam) => { if (SCHERMEN) await page.screenshot({ path: join(SCHERMEN, `${String(++nr).padStart(2, '0')}-${naam}.png`) }); };
 try {
-  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 860 } });
-  await context.addInitScript(() => {
-    localStorage.setItem('sb:instellingen', JSON.stringify({ token: 'proef', owner: 'hazetom', repo: 'Superblaze', branch: 'main' }));
-  });
-  await context.route('https://api.github.com/**', github);
+  const context = await nieuwVenster(browser, nep);
   // De ondergrond van de kaart komt in de test nergens vandaan: zo testen we ook wat je dan ziet.
   await context.route('https://service.pdok.nl/**', (r) => r.abort());
   await context.route('https://voorbeeld.invalid/**', (r) => r.abort());
@@ -280,8 +213,7 @@ try {
   if (bericht.soort !== 'bericht' || bericht.kanaal !== 'vragen' || bericht.van !== 'tom') throw new Error(`het bericht klopt niet: ${JSON.stringify(bericht)}`);
 
   stap = 'antwoord komt binnen';
-  bestanden.set('teams/groovy/verwerkt.json', JSON.stringify({ postvak: { [bericht.id]: iso(new Date()) } }));
-  shaVan.delete('teams/groovy/verwerkt.json');
+  nep.zet('teams/groovy/verwerkt.json', JSON.stringify({ postvak: { [bericht.id]: iso(new Date()) } }));
   await page.locator('.leest').first().waitFor({ state: 'detached', timeout: 30000 });
 
   stap = '#te-versturen';
@@ -353,12 +285,18 @@ try {
   stap = 'Kaart';
   const postvakVan = (soort) => geschreven.filter((p) => p.startsWith('teams/groovy/postvak/')).map((p) => JSON.parse(bestanden.get(p))).filter((b) => b.soort === soort);
   await page.goto(`${basis}/#/t/groovy/tab/kaart`);
-  await page.locator('.kr-rij').first().waitFor({ timeout: 15000 });
+  await page.locator('.kl-pin').first().waitFor({ timeout: 15000 });
   await page.getByText('De ondergrond laadt niet. De pins werken gewoon.').waitFor({ timeout: 15000 });
-  if (!(await page.locator('.kl-vlekgroep').count())) fouten.push('Kaart: de witte vlek staat niet op de kaart');
+  // De kaart opent met alleen wat we benaderd hebben. De database komt er pas bij met de knop.
+  if (await page.locator('.kl-pin').count() !== 1 || await page.locator('.kr-rij').count() !== 1) fouten.push('Kaart: opent niet met precies de ene benaderde plek');
+  if (await page.locator('.kl-vlekgroep').count()) fouten.push('Kaart: de witte vlek staat er al bij het openen');
   await foto(page, 'kaart');
-  await page.getByRole('button', { name: /^Te doen voor jou/ }).click();
-  if (await page.locator('.kr-rij').count() !== 1) fouten.push('Kaart: Te doen voor jou toont niet 1 plek');
+  await page.getByRole('button', { name: /^Hele database/ }).click();
+  await page.locator('.kl-vlekgroep').first().waitFor({ timeout: 5000 });
+  await page.getByRole('button', { name: /^Hele database/ }).click();
+  await page.locator('.kr-klaarregel', { hasText: '1 bericht klaar om te versturen' }).waitFor({ timeout: 5000 });
+  const zoek = page.getByPlaceholder('Zoek op naam, plaats of soort');
+  await zoek.fill('plek 2,');
   await page.locator('.kr-rij').first().click();
   await page.getByRole('button', { name: 'Ik heb hem verstuurd' }).click();
   await page.getByText('Opgeslagen.', { exact: false }).first().waitFor({ timeout: 10000 });
@@ -366,7 +304,11 @@ try {
   if (!status || status.op !== 'teams/groovy/te-versturen/2099-01-01-proef.md' || status.status !== 'verstuurd') fouten.push(`Kaart: verstuurd klopt niet: ${JSON.stringify(status)}`);
   stap = 'Kaart, keuze van Groovy';
   await page.getByRole('button', { name: /Lijst/ }).first().click();
-  await page.getByRole('button', { name: /^Keuze van Groovy/ }).click();
+  await zoek.fill('');
+  await page.waitForTimeout(800);
+  await foto(page, 'kaart-verstuurd');
+  if (await page.locator('.kl-pin').count() !== 2) fouten.push('Kaart: na versturen staat de plek niet op de kaart');
+  await zoek.fill('plek 1,');
   await page.locator('.kr-rij').first().click();
   await page.locator('.kr-keuze', { hasText: 'Proefreden voor de keuze' }).waitFor({ timeout: 5000 });
   await page.getByRole('button', { name: 'Schrijf een bericht' }).click();
@@ -380,8 +322,7 @@ try {
   await foto(page, 'kaart-plek');
   stap = 'Kaart, zoeken';
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: /^Alles/ }).click();
-  await page.getByPlaceholder('Zoek op naam, plaats of soort').fill('plek 249,');
+  await zoek.fill('plek 249,');
   if (await page.locator('.kr-rij').count() !== 1) fouten.push('Kaart: zoeken op plek 249 vindt niet 1 plek');
 
   stap = 'Kaart op de telefoon';
@@ -627,16 +568,14 @@ try {
     kapot.weken[kapot.weken.length - 1].tests = 'kapot';
     kapot.weken[kapot.weken.length - 1].herkomst = { procent: { google: {}, direct: 'x' }, apparaat: 7 };
     const heel = bestanden.get('teams/iris/cijfers-reeks.json');
-    bestanden.set('teams/iris/cijfers-reeks.json', JSON.stringify(kapot));
-    shaVan.delete('teams/iris/cijfers-reeks.json'); // een nieuwe inhoud krijgt een nieuwe sha
+    nep.zet('teams/iris/cijfers-reeks.json', JSON.stringify(kapot));
     await page.goto(`${basis}/#/t/iris/tab/cijfers`);
     await page.reload();
     await page.locator('.db-blok').first().waitFor({ timeout: 10000 });
     await page.locator('.db-blok[data-blok=tests] .db-kapot', { hasText: 'Dit blok kon niet getekend worden' }).waitFor({ timeout: 5000 });
     if (await page.locator('.db-blok').count() !== 7 || await page.locator('.db-kapot').count() !== 1) fouten.push(`Dashboard met een raar veld: ${await page.locator('.db-kapot').count()} kapotte blokken van ${await page.locator('.db-blok').count()}`);
     await page.locator('.db-blok[data-blok=trechter]').getByText('In bezoekers per stap').waitFor({ timeout: 5000 });
-    bestanden.set('teams/iris/cijfers-reeks.json', heel);
-    shaVan.delete('teams/iris/cijfers-reeks.json');
+    nep.zet('teams/iris/cijfers-reeks.json', heel);
     await page.reload();
     await page.locator('.db-blok').first().waitFor({ timeout: 10000 });
   }
@@ -688,8 +627,11 @@ try {
   fouten.unshift(`${stap}: ${e.message.split('\n')[0]}`);
 } finally {
   await browser.close();
-  server.close();
+  stop();
 }
+
+const kaart = await kaartTest;
+if (kaart.code !== 0) fouten.push(kaart.uit || 'de kaarttest stopte zonder uitleg');
 
 if (fouten.length) {
   console.error('Rooktest mislukt:');
@@ -697,3 +639,4 @@ if (fouten.length) {
   process.exit(1);
 }
 console.log('Rooktest geslaagd: Home, een kanaal, een bericht met snel antwoord, concepten, Pijplijn, Contacten, Cijfers, de Kaart (ook op de telefoon), het Scoutrapport, het Weekrapport en het dashboard Cijfers van Iris (zeven blokken, ook bevroren in het weekrapport), de Backlog en Wijzigingen van Iris, een ingetrokken besluit, #bouwen en Instellingen werken.');
+console.log(kaart.uit);

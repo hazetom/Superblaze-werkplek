@@ -2,7 +2,7 @@
 
 import { html, Ring, Teller, Bericht, Md } from './onderdelen.js';
 import { Avatar } from './avatars.js';
-import { openItems, weekrapport, verbruik, laatsteRun } from './model.js';
+import { openItems, doelVan, weekrapport, verbruik, laatsteRun } from './model.js';
 import { begroeting, dagNaam, weekNummer, wanneer, volgendeRun, meervoud, runTijd } from './util.js';
 
 const STATUS_TEKST = { actief: 'Actief', wacht: 'Wacht', slaapt: 'Slaapt', pauze: 'Gepauzeerd' };
@@ -50,7 +50,7 @@ function Tegel({ team }) {
   const c = team.cfg;
   const open = openItems(team);
   const rood = open.vragen.some((b) => b.soort === 'besluit');
-  const doel = team.cijfers?.doel;
+  const doel = doelVan(team);
   const actief = c.status === 'actief';
   const v = actief ? volgendeRun(c.ritme) : null;
   const laatste = laatsteRun(team);

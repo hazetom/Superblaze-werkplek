@@ -1,7 +1,7 @@
 // Houdt de app zelf beschikbaar, ook met slecht bereik.
 // Eerst het netwerk, zodat een nieuwe versie meteen binnenkomt. GitHub zelf wordt nooit bewaard.
 
-const CACHE = 'superblaze-werkplek-v5';
+const CACHE = 'superblaze-werkplek-v6';
 
 self.addEventListener('install', () => self.skipWaiting());
 

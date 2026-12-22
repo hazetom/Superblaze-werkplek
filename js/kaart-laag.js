@@ -1,18 +1,19 @@
 // De kaart zelf: Leaflet met de BRT-Achtergrondkaart van PDOK als ondergrond,
-// en daarover de bollen, pins, ringen en witte vlekken die de werkplek zelf tekent.
+// en daarover onze pins, en als je ze aanzet de stippen, bollen, ringen en witte vlekken die de werkplek zelf tekent.
 // Laadt de ondergrond niet, dan werken de pins en de lijst gewoon door.
 
 import { h, render } from '../vendor/preact.js';
 import htm from '../vendor/htm.js';
 import {
-  GROEP, ICOON, KEUZE_KLEUR, TODO_KLEUR, WACHT_KLEUR, RINGEN_KM,
-  maakBollen, bolStraal, spreiding, getal, soortNaam, TODO_KORT,
+  GROEP, KEUZE_KLEUR, TODO_KLEUR, HART, HART_KLEUR, RINGEN_KM,
+  maakBollen, bolStraal, spreiding, legPins, belang, getal, soortNaam, standTekst, laatste,
 } from './kaart-data.js';
 
 const html = htm.bind(h);
 
-export const ZOOM_PINS = 12;
-export const ZOOM_ICOON = 14;
+// Vanaf hier toont Hele database losse stippen in plaats van bollen per plaats.
+const ZOOM_STIP = 13;
+const ZOOM_PLEK = 13;
 const TEGELS = 'https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{x}/{y}.png';
 // Zonder midden (nog geen enkel punt) toont de kaart heel Nederland.
 const NEDERLAND = [[50.75, 3.35], [53.55, 7.25]];
@@ -35,7 +36,7 @@ function laadLeaflet() {
 const rustig = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 // Maakt de kaart in el. Geeft een besturing terug; teken(stand) tekent de plekken opnieuw.
-export async function maakKaart(el, { centrum, opKies, opBeeld, opOndergrond }) {
+export async function maakKaart(el, { centrum, eigen, opKies, opWijs, opOndergrond }) {
   const L = await laadLeaflet();
   const map = L.map(el, {
     zoomControl: false, attributionControl: true, minZoom: 8, maxZoom: 18,
@@ -46,6 +47,22 @@ export async function maakKaart(el, { centrum, opKies, opBeeld, opOndergrond }) 
   const regio = centrum ? L.latLng(centrum.lat, centrum.lon).toBounds(2 * (RINGEN_KM[RINGEN_KM.length - 1] + 2) * 1000) : L.latLngBounds(NEDERLAND);
   if (centrum) map.setView([centrum.lat, centrum.lon], el.clientWidth < 600 ? 10 : 10.5);
   else map.fitBounds(regio);
+
+  // Past de kaart op deze plekken, met het midden (Apeldoorn) in beeld.
+  const past = (plekken, vliegen = true) => {
+    const punten = plekken.filter((p) => p.lat != null).map((p) => [p.lat, p.lon]);
+    if (!punten.length) return false;
+    if (centrum) punten.push([centrum.lat, centrum.lon]);
+    const smal = el.clientWidth < 600;
+    // De balk linksboven kan over meer regels lopen: een pin mag er niet achter vallen.
+    const balk = el.parentElement?.querySelector('.kr-laagkeus');
+    const boven = balk ? balk.offsetTop + balk.offsetHeight + 24 : 76;
+    const opties = { paddingTopLeft: [smal ? 28 : 48, boven], paddingBottomRight: [smal ? 58 : 76, 60], maxZoom: 12 };
+    if (!vliegen || rustig()) map.fitBounds(L.latLngBounds(punten), { ...opties, animate: false });
+    else map.flyToBounds(L.latLngBounds(punten), { ...opties, duration: 0.6 });
+    return true;
+  };
+  past(eigen || [], false);
 
   let tegelsGoed = 0;
   let tegelsFout = 0;
@@ -62,39 +79,48 @@ export async function maakKaart(el, { centrum, opKies, opBeeld, opOndergrond }) 
   renderer._container.classList.add('kaart-laag');
 
   let stand = null;
+  // Waar elke pin, stip en bol nu ligt: { x, y, r } in de laag. Voor het kaartje bij de pin.
+  const plaatsen = new Map();
+  // Het uit elkaar schuiven kost het meeste werk en hoeft alleen opnieuw bij een ander zoomniveau of andere plekken.
+  const bewaard = {};
   const teken = () => {
     if (!stand || !renderer._rootGroup) return;
-    render(html`<${Lagen} map=${map} L=${L} stand=${stand} centrum=${centrum} opKies=${opKies} />`, renderer._rootGroup);
+    plaatsen.clear();
+    render(html`<${Lagen} map=${map} stand=${stand} centrum=${centrum} opKies=${opKies} opWijs=${opWijs} plaatsen=${plaatsen} bewaard=${bewaard} />`, renderer._rootGroup);
   };
-  renderer.on('update', () => {
-    teken();
-    opBeeld?.(beeld());
-  });
-
-  // Wat er nu in beeld is, voor de lijst.
-  function beeld() {
-    const b = map.getBounds();
-    return { zoom: map.getZoom(), z: b.getSouth(), n: b.getNorth(), w: b.getWest(), o: b.getEast() };
-  }
+  renderer.on('update', teken);
+  map.on('movestart zoomstart', () => opWijs?.(null));
+  // Met Tab naar een pin aan de rand mag het kaartvlak zelf niet verschuiven.
+  el.addEventListener('scroll', () => { el.scrollTop = 0; el.scrollLeft = 0; });
 
   const ro = window.ResizeObserver ? new ResizeObserver(() => map.invalidateSize({ pan: false })) : null;
   ro?.observe(el);
 
   return {
     map,
-    beeld,
-    teken(nieuw) { stand = nieuw; teken(); },
-    vlieg(p, zoom) {
-      if (p?.lat == null) return;
-      const z = Math.max(map.getZoom(), zoom ?? ZOOM_ICOON);
-      if (rustig()) map.setView([p.lat, p.lon], z); else map.flyTo([p.lat, p.lon], z, { duration: 0.6 });
+    past,
+    // Waar iets op het scherm staat, gerekend vanaf de linkerbovenhoek van de kaart. Null als het er niet is.
+    waar(sleutel) {
+      const q = plaatsen.get(sleutel);
+      if (!q) return null;
+      const c = map.layerPointToContainerPoint([q.x, q.y]);
+      return { x: c.x, y: c.y, r: q.r };
     },
-    naarBol(bol) {
-      const punten = bol.leden.filter((p) => p.lat != null).map((p) => [p.lat, p.lon]);
+    teken(nieuw) { stand = nieuw; teken(); },
+    // Een plek uit de lijst: alleen schuiven als hij niet in beeld is. Inzoomen doet Tom zelf.
+    naar(p) {
+      if (p?.lat == null) return;
+      const c = map.latLngToContainerPoint([p.lat, p.lon]);
+      const m = map.getSize();
+      if (c.x > 40 && c.y > 70 && c.x < m.x - 60 && c.y < m.y - 40) return;
+      if (rustig()) map.setView([p.lat, p.lon], map.getZoom()); else map.panTo([p.lat, p.lon], { duration: 0.5 });
+    },
+    zoomNaar(leden) {
+      const punten = leden.filter((p) => p.lat != null).map((p) => [p.lat, p.lon]);
       if (!punten.length) return;
-      const doel = Math.max(map.getZoom() + 1.5, Math.min(ZOOM_PINS + 1, map.getBoundsZoom(L.latLngBounds(punten).pad(0.15))));
-      const midden = L.latLngBounds(punten).getCenter();
-      if (rustig()) map.setView(midden, doel); else map.flyTo(midden, doel, { duration: 0.6 });
+      const vak = L.latLngBounds(punten);
+      const doel = Math.max(map.getZoom() + 1.5, Math.min(15, map.getBoundsZoom(vak.pad(0.2))));
+      if (rustig()) map.setView(vak.getCenter(), doel); else map.flyTo(vak.getCenter(), doel, { duration: 0.6 });
     },
     // Laat deze plekken zien als er nu geen van in beeld is.
     toon(plekken) {
@@ -103,7 +129,7 @@ export async function maakKaart(el, { centrum, opKies, opBeeld, opOndergrond }) 
       const b = map.getBounds();
       if (punten.some((q) => b.contains(q))) return;
       const doel = L.latLngBounds(punten).pad(0.2);
-      if (rustig()) map.fitBounds(doel, { maxZoom: ZOOM_ICOON }); else map.flyToBounds(doel, { maxZoom: ZOOM_ICOON, duration: 0.6 });
+      if (rustig()) map.fitBounds(doel, { maxZoom: ZOOM_PLEK }); else map.flyToBounds(doel, { maxZoom: ZOOM_PLEK, duration: 0.6 });
     },
     zoomIn() { map.zoomIn(1); },
     zoomUit() { map.zoomOut(1); },
@@ -114,162 +140,220 @@ export async function maakKaart(el, { centrum, opKies, opBeeld, opOndergrond }) 
 
 // ---------- tekenen ----------
 
-function Lagen({ map, L, stand, centrum, opKies }) {
+const kanWijzen = () => window.matchMedia?.('(hover: hover)').matches !== false;
+
+function Lagen({ map, stand, centrum, opKies, opWijs, plaatsen, bewaard }) {
   const zoom = map.getZoom();
   const punt = (lat, lon) => map.latLngToLayerPoint([lat, lon]);
-  const pins = stand.zoekt || zoom >= ZOOM_PINS;
-  const bounds = map.getBounds().pad(0.6);
-  const inBeeld = (p) => p.lat != null && bounds.contains([p.lat, p.lon]);
-  const klik = (fn) => (e) => {
-    e.stopPropagation();
-    if (map.dragging?.moved()) return;
-    fn();
-  };
+  const plekPunt = (p) => punt(p.lat, p.lon);
+  const ruim = map.getBounds().pad(0.6);
+  const vak = map.getBounds();
+  const inBeeld = (p) => p.lat != null && ruim.contains([p.lat, p.lon]);
+  const o = map.getPixelOrigin();
+  const sleutel = `${zoom}|${o.x}|${o.y}`;
 
-  // De ringen rond het midden (Apeldoorn).
-  const midden = centrum ? punt(centrum.lat, centrum.lon) : null;
-  const ringen = !centrum ? [] : RINGEN_KM.map((km) => {
-    const r = midden.y - punt(centrum.lat + km / 111.2, centrum.lon).y;
-    return { km, r };
+  // Alles wat je kunt aanklikken doet het ook met de muis, met Tab en Enter, en met een tik.
+  const doet = (id, naam, kies, zichtbaar = true, groep = null) => ({
+    role: 'button',
+    tabIndex: zichtbaar ? 0 : -1,
+    'aria-label': naam,
+    'data-id': id,
+    onClick: (e) => {
+      e.stopPropagation();
+      if (map.dragging?.moved()) return;
+      opWijs(null);
+      kies();
+    },
+    onKeyDown: (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      e.stopPropagation();
+      opWijs(null);
+      kies();
+    },
+    onPointerEnter: (e) => { if (e.pointerType === 'mouse' && kanWijzen()) opWijs(id, null, groep); },
+    onPointerLeave: (e) => { if (e.pointerType === 'mouse') opWijs(null, id); },
+    onFocus: (e) => { if (e.currentTarget.matches(':focus-visible')) opWijs(id, null, groep); },
+    onBlur: () => opWijs(null, id),
   });
 
-  let bollen = [];
-  if (!pins) {
-    bollen = maakBollen(stand.plekken, (p) => punt(p.lat, p.lon));
-  }
+  // De ringen rond het midden (Apeldoorn), alleen bij Hele database.
+  const midden = centrum ? punt(centrum.lat, centrum.lon) : null;
+  const ringen = !centrum || !stand.ringen ? [] : RINGEN_KM.map((km) => ({ km, r: midden.y - punt(centrum.lat + km / 111.2, centrum.lon).y }));
 
+  const bollenAan = stand.bollen.length > 0 && zoom < ZOOM_STIP;
+  if (bewaard.bolSleutel !== sleutel || bewaard.bolLijst !== stand.bollen) {
+    bewaard.bollen = bollenAan ? maakBollen(stand.bollen, plekPunt) : [];
+    bewaard.bolSleutel = sleutel;
+    bewaard.bolLijst = stand.bollen;
+  }
+  const bollen = bewaard.bollen;
+
+  if (bewaard.pinSleutel !== sleutel || bewaard.pinLijst !== stand.pins || bewaard.pinBollen !== bollen) {
+    bewaard.pins = legPins(stand.pins, plekPunt, bollen.map((b) => ({ x: b.x, y: b.y, r: bolStraal(b.n) })));
+    bewaard.pinSleutel = sleutel;
+    bewaard.pinLijst = stand.pins;
+    bewaard.pinBollen = bollen;
+  }
+  // De belangrijkste bovenop. De volgorde hangt niet af van aanwijzen, anders raakt een pin zijn focus kwijt.
+  const pins = bewaard.pins.slice().sort((a, b) => belang(a.leden[0]) - belang(b.leden[0]));
+
+  const stippen = (stand.bollen.length && !bollenAan ? stand.bollen : stand.stippen).filter(inBeeld);
   const vlekken = stand.vlekken.map((v) => ({ ...v, xy: punt(v.lat, v.lon) }))
     .filter((v) => !bollen.some((b) => Math.hypot(b.x - v.xy.x, b.y - v.xy.y) < bolStraal(b.n) + 22));
+
+  // De gekozen of aangewezen plek die anders niet op de kaart staat, bijvoorbeeld uit de lijst van een bol.
+  const los = (stand.extra || []).filter((p) => p.lat != null && !stippen.includes(p) && !stand.pins.includes(p));
 
   return html`
     <g class="kl-ringen" aria-hidden="true">
       ${ringen.map(({ km, r }) => html`<g>
-        <circle cx=${midden.x} cy=${midden.y} r=${r} fill="none" stroke="#7D838C" stroke-opacity="0.55" stroke-width="1.2" stroke-dasharray="5 5" />
+        <circle cx=${midden.x} cy=${midden.y} r=${r} fill="none" stroke="#7D838C" stroke-opacity="0.45" stroke-width="1.2" stroke-dasharray="5 5" />
         <text x=${midden.x - r * 0.7071} y=${midden.y - r * 0.7071 + 4} class="kl-ring" text-anchor="middle">${km} km</text>
       </g>`)}
     </g>
     <g class="kl-vlekken">
       ${vlekken.map((v) => html`<g class="kl-vlekgroep">
         <title>${v.naam}: nog geen plekken in de lijst</title>
-        <circle cx=${v.xy.x} cy=${v.xy.y} r="9" fill="#FFFFFF" fill-opacity="0.8" stroke="#8E949C" stroke-width="1.2" stroke-dasharray="2.6 2.2" />
+        <circle cx=${v.xy.x} cy=${v.xy.y} r="8" fill="#FFFFFF" fill-opacity="0.8" stroke="#8E949C" stroke-width="1.2" stroke-dasharray="2.6 2.2" />
         <text x=${v.xy.x} y=${v.xy.y + 4} class="kl-vraag" text-anchor="middle">?</text>
-        ${zoom >= 10 ? html`<text x=${v.xy.x} y=${v.xy.y + 23} class="kl-vlek" text-anchor="middle">${v.naam}</text>` : null}
+        ${zoom >= 11 ? html`<text x=${v.xy.x} y=${v.xy.y + 21} class="kl-vlek" text-anchor="middle">${v.naam}</text>` : null}
       </g>`)}
     </g>
-    ${pins ? html`<${Pins} stand=${stand} zoom=${zoom} punt=${punt} inBeeld=${inBeeld} klik=${klik} opKies=${opKies} />`
-      : html`<${Bollen} bollen=${bollen} klik=${klik} opKies=${opKies} />`}
+    <${Bollen} bollen=${bollen} stand=${stand} zoom=${zoom} doet=${doet} opKies=${opKies} plaatsen=${plaatsen} />
+    <${Stippen} stippen=${stippen} los=${los} stand=${stand} zoom=${zoom} punt=${plekPunt} vak=${vak} doet=${doet} opKies=${opKies} plaatsen=${plaatsen} />
+    <${Pins} pins=${pins} stand=${stand} vak=${vak} map=${map} doet=${doet} opKies=${opKies} plaatsen=${plaatsen} />
   `;
 }
 
-function Bollen({ bollen, klik, opKies }) {
+// De bollen per plaats van Hele database: rustig grijs, want onze pins doen ertoe.
+function Bollen({ bollen, stand, zoom, doet, opKies, plaatsen }) {
+  // Een plaatsnaam alleen waar hij niet over een andere bol of naam valt. Op de ondergrond staan de namen ook.
+  const vakken = [];
+  const naamVan = (b) => b.namen[0] + (b.namen.length > 1 ? ` +${b.namen.length - 1}` : '');
+  const metNaam = new Set(zoom < 10 ? [] : bollen.filter((b) => {
+    if (b.n < 6) return false;
+    const w = naamVan(b).length * 3.4;
+    const y = b.y + bolStraal(b.n) + 9;
+    if (bollen.some((c) => c !== b && Math.hypot(Math.max(Math.abs(c.x - b.x) - w, 0), Math.max(Math.abs(c.y - y) - 6, 0)) < bolStraal(c.n))) return false;
+    if (vakken.some((v) => Math.abs(v.x - b.x) < v.w + w && Math.abs(v.y - y) < 13)) return false;
+    vakken.push({ x: b.x, y, w });
+    return true;
+  }));
   return html`<g class="kl-bollen">
     ${bollen.map((b) => {
       const r = bolStraal(b.n);
-      const ring = r - 3.4;
-      const om = 2 * Math.PI * ring;
-      const tel = { open: 0, wacht: 0, gesprek: 0, geboekt: 0, nee: 0 };
-      let keuze = 0;
-      let todo = 0;
-      for (const p of b.leden) { tel[p.groep]++; if (p.keuze) keuze++; if (p.todo) todo++; }
-      let acc = 0;
-      const segs = [];
-      for (const k of ['open', 'wacht', 'gesprek', 'geboekt', 'nee']) {
-        const n = tel[k];
-        if (!n) continue;
-        const len = (om * n) / b.n;
-        const kleur = k === 'open' ? '#C9CED6' : GROEP[k].c;
-        segs.push(html`<circle cx=${b.x} cy=${b.y} r=${ring} fill="none" stroke=${kleur} stroke-width="4.6"
-          stroke-dasharray=${`${Math.max(0.01, len - (b.n > n ? 1.6 : 0))} ${om}`} stroke-dashoffset=${-acc}
-          transform=${`rotate(-90 ${b.x} ${b.y})`} />`);
-        acc += len;
-      }
-      const fs = Math.min(20, Math.max(12, 9 + r * 0.2));
-      const naam = b.namen[0] + (b.namen.length > 1 ? ` +${b.namen.length - 1}` : '');
-      const ky = b.y - r * 0.74;
-      return html`<g class="kl-bol klikbaar" onClick=${klik(() => opKies({ bol: b }))}>
-        <title>${b.namen.join(', ')}: ${b.n} plekken. Klik om in te zoomen.</title>
-        <circle cx=${b.x} cy=${b.y + 2} r=${r} fill="rgba(0,0,0,0.10)" />
-        <circle cx=${b.x} cy=${b.y} r=${r} fill="#FFFFFF" />
-        ${segs}
-        <text x=${b.x} y=${b.y + fs * 0.36} class="kl-getal" style=${`font-size:${fs}px`} text-anchor="middle">${getal(b.n)}</text>
-        <text x=${b.x} y=${b.y + r + 15} class="kl-plaats" text-anchor="middle">${naam}</text>
-        ${keuze ? html`<g><circle cx=${b.x + r * 0.74} cy=${ky} r="9.5" fill=${KEUZE_KLEUR} stroke="#FFFFFF" stroke-width="1.6" />
-          <text x=${b.x + r * 0.74} y=${ky + 3.6} class="kl-badge" text-anchor="middle">${keuze}</text></g>` : null}
-        ${todo ? html`<g><circle cx=${b.x - r * 0.74} cy=${ky} r="9.5" fill=${TODO_KLEUR} stroke="#FFFFFF" stroke-width="1.6" />
-          <text x=${b.x - r * 0.74} y=${ky + 3.6} class="kl-badge" text-anchor="middle">${todo}</text></g>` : null}
+      const naam = naamVan(b);
+      const id = `bol:${b.namen[0]}`;
+      const gekozen = stand.plaats === id;
+      plaatsen.set(id, { x: b.x, y: b.y, r });
+      return html`<g class="kl-bol klikbaar" key=${id} ...${doet(id, `${b.namen.join(', ')}: ${b.n} plekken nog niet benaderd. Toon de lijst.`, () => opKies({ groep: { id, titel: naam, leden: b.leden, bol: true } }), true, { titel: naam, leden: b.leden, bol: true })}>
+        <circle cx=${b.x} cy=${b.y} r=${Math.max(r, 14)} fill="transparent" />
+        <circle class="kl-rand" cx=${b.x} cy=${b.y} r=${r} fill="#FFFFFF" fill-opacity="0.88" stroke=${gekozen ? '#1C1C1E' : '#A9AFB8'} stroke-width=${gekozen ? 2.4 : 1.6} />
+        <text x=${b.x} y=${b.y + 4.2} class="kl-getal" text-anchor="middle">${getal(b.n)}</text>
+        ${metNaam.has(b) ? html`<text x=${b.x} y=${b.y + r + 13} class="kl-plaats" text-anchor="middle">${naam}</text>` : null}
       </g>`;
     })}
   </g>`;
 }
 
-function Pins({ stand, zoom, punt, inBeeld, klik, opKies }) {
-  const groot = zoom >= ZOOM_ICOON;
-  const pr = groot ? 11 : 6.5;
-  const zichtbaar = stand.plekken.filter(inBeeld);
-  const spreid = spreiding(zichtbaar, groot ? 19 : 11);
+// Kleine stippen: plekken die we nog niet benaderd hebben, en zoekresultaten uit de database.
+function Stippen({ stippen, los, stand, zoom, punt, vak, doet, opKies, plaatsen }) {
+  const spreid = spreiding(stippen, zoom >= 14 ? 17 : 10.5);
   const actief = (p) => p.id === stand.sel || p.id === stand.hover;
-  // Actieve en gekozen plekken bovenop.
-  const volg = zichtbaar.slice().sort((a, b) => (actief(a) - actief(b)) || ((a.keuze ? 1 : 0) - (b.keuze ? 1 : 0)) || ((a.todo ? 1 : 0) - (b.todo ? 1 : 0)));
+  const alle = stippen.map((p) => ({ p, ...(spreid.get(p.id) || { dx: 0, dy: 0 }) })).concat(los.map((p) => ({ p, dx: 0, dy: 0, groot: true })))
+    .sort((a, b) => (a.p.keuze ? 1 : 0) - (b.p.keuze ? 1 : 0));
+  const stapels = spreid.groepen.map((s) => ({ ...s, xy: punt(s) }));
+  return html`<g class="kl-stippen">
+    ${zoom >= 12 ? stapels.map((s) => html`<text x=${s.xy.x} y=${s.xy.y + s.r + 16} class="kl-stapel" text-anchor="middle" aria-hidden="true">${getal(s.n)} zonder adres${s.plaats ? ` in ${s.plaats}` : ''}</text>`) : null}
+    ${alle.map(({ p, dx, dy, groot }) => {
+      const q = punt(p);
+      const x = q.x + dx;
+      const y = q.y + dy;
+      if (p.ons) { plaatsen.set(p.id, { x, y, r: 12 }); return html`<g key=${p.id} class="kl-pin" ...${doet(p.id, pinNaam(p), () => opKies({ plek: p }))}><${Pin} p=${p} x=${x} y=${y} actief=${true} /></g>`; }
+      const r = groot ? 7 : p.groep === 'nee' ? 5.4 : 4.6;
+      const a = actief(p);
+      plaatsen.set(p.id, { x, y, r: p.keuze ? 8 : r });
+      return html`<g class="kl-stip klikbaar" key=${p.id} ...${doet(p.id, pinNaam(p), () => opKies({ plek: p }), vak.contains([p.lat, p.lon]))}>
+        <circle cx=${x} cy=${y} r=${Math.max(r + 4, 9)} fill="transparent" />
+        ${a ? html`<circle cx=${x} cy=${y} r=${r + 5} fill="none" stroke="#1C1C1E" stroke-width="2" />` : null}
+        ${p.keuze ? html`<circle class="kl-keuze" cx=${x} cy=${y} r="8" fill="none" stroke=${KEUZE_KLEUR} stroke-width="2.6" />` : null}
+        <circle class="kl-rand" cx=${x} cy=${y} r=${r} fill=${p.groep === 'nee' ? GROEP.nee.c : '#FFFFFF'} stroke=${p.groep === 'nee' ? '#FFFFFF' : '#8D939C'} stroke-width="1.6" />
+        ${p.groep === 'nee' ? html`<path d=${`M${x - r - 1.5} ${y + r + 1.5} L${x + r + 1.5} ${y - r - 1.5}`} stroke="#3A3A3C" stroke-width="1.8" />` : null}
+        ${p.favoriet ? html`<${Hart} x=${x + r + 3} y=${y - r - 2} />` : null}
+      </g>`;
+    })}
+  </g>`;
+}
 
-  // Plaatsnamen boven groepjes plekken.
-  const perPlaats = new Map();
-  const xy = new Map();
-  for (const p of volg) {
-    const q = punt(p.lat, p.lon);
-    const s = spreid.get(p.id) || { dx: 0, dy: 0 };
-    const pos = { x: q.x + s.dx, y: q.y + s.dy };
-    xy.set(p.id, pos);
-    let c = perPlaats.get(p.plaats);
-    if (!c) perPlaats.set(p.plaats, (c = { n: 0, sx: 0, miny: 1e9 }));
-    c.n++; c.sx += pos.x; c.miny = Math.min(c.miny, pos.y);
-  }
-  const labels = [...perPlaats.entries()].filter(([naam, c]) => naam && c.n >= 3)
-    .map(([naam, c]) => ({ naam: naam.toUpperCase(), x: c.sx / c.n, y: c.miny - (groot ? 24 : 15) }));
+const pinNaam = (p) => [p.naam, soortNaam(p.soort), p.aanZet ? 'jij bent aan zet' : '', standTekst(p), p.favoriet ? 'favoriet' : '', p.keuze ? `keuze ${p.keuze.nummer} van Groovy` : '', laatste(p)].filter(Boolean).join(', ');
 
+function Hart({ x, y }) {
+  return html`<g class="kl-hart"><circle cx=${x} cy=${y} r="8" fill="#FFFFFF" stroke=${HART_KLEUR} stroke-width="1.2" />
+    <path d=${HART} transform=${`translate(${x - 5.64} ${y - 6.2}) scale(0.47)`} fill=${HART_KLEUR} /></g>`;
+}
+
+// Eén pin met het icoon van de stand. Wordt ook in de lijst gebruikt.
+export function Pin({ p, x, y, r = 12, actief = false, kaal = false }) {
+  const g = GROEP[p.groep];
+  const stil = p.groep === 'stil';
+  const ri = stil ? 6 : r;
+  const k = (r * 1.25) / 24;
+  const n = p.optredens.length;
+  return html`<g>
+    ${actief ? html`<circle class="kl-actief" cx=${x} cy=${y} r=${ri + 5} fill="none" stroke="#1C1C1E" stroke-width="2" />` : null}
+    ${stil ? html`<circle class="kl-rand" cx=${x} cy=${y} r=${ri} fill="#FFFFFF" stroke=${g.rand} stroke-width="2.2" />` : html`
+      <circle cx=${x} cy=${y + 1.5} r=${r + 2} fill="rgba(0,0,0,0.13)" />
+      <circle class="kl-rand" cx=${x} cy=${y} r=${r} fill=${g.c} stroke="#FFFFFF" stroke-width="2" />
+      <path d=${g.i} transform=${`translate(${x - 12 * k} ${y - 12 * k}) scale(${k})`} fill="none" stroke=${g.donker ? '#1C1C1E' : '#FFFFFF'} stroke-width=${1.9 / k} stroke-linecap="round" stroke-linejoin="round" />`}
+    ${n > 1 && !kaal ? html`<g class="kl-keer"><rect x=${x - r - 10} y=${y + r - 9} width="24" height="16" rx="8" fill="#FFFFFF" stroke="#11643A" stroke-width="1.4" />
+      <text x=${x - r + 2} y=${y + r + 3} text-anchor="middle">${n}×</text></g>` : null}
+    ${p.favoriet && !kaal ? html`<${Hart} x=${x + ri * 0.8 + (stil ? 3 : 0)} y=${y - ri * 0.8 - (stil ? 3 : 0)} />` : null}
+    ${p.aanZet ? html`<circle class="kl-zet" cx=${x + ri * 0.85} cy=${y + ri * 0.75} r="5.5" fill=${TODO_KLEUR} stroke="#FFFFFF" stroke-width="1.6" />` : null}
+  </g>`;
+}
+
+function Pins({ pins, stand, vak, map, doet, opKies, plaatsen }) {
+  const actief = (id) => id === stand.sel || id === stand.hover;
   let label = null;
-  const pinnen = volg.map((p) => {
-    const { x, y } = xy.get(p.id);
+  const uit = pins.map((q) => {
+    const { x, y, r, leden } = q;
+    const p = leden[0];
+    const zichtbaar = vak.contains(map.layerPointToLatLng([x, y]));
+    if (leden.length === 1) {
+      plaatsen.set(p.id, { x, y, r });
+      if (p.id === stand.sel) label = { naam: p.naam, x, y: y - r - 11 };
+      return html`<g class="kl-pin klikbaar" key=${p.id} data-stand=${p.groep} ...${doet(p.id, pinNaam(p), () => opKies({ plek: p }), zichtbaar)}>
+        <circle cx=${x} cy=${y} r=${r + 5} fill="transparent" />
+        <${Pin} p=${p} x=${x} y=${y} actief=${actief(p.id)} />
+      </g>`;
+    }
+    // Te dicht op elkaar: één pin met het aantal, in de kleur van de belangrijkste stand.
     const g = GROEP[p.groep];
-    const a = actief(p);
-    const r = pr * (a ? 1.2 : 1);
-    const k = (r * 1.15) / 24;
-    const open = p.groep === 'open';
-    if (p.id === stand.sel) label = { naam: p.naam, x, y: y - r - 12 };
-    const titel = [p.naam, soortNaam(p.soort), g.l, p.todo ? TODO_KORT[p.todo.soort] : '', p.keuze ? `keuze ${p.keuze.nummer} van Groovy` : '', p.wacht ? 'wacht op Groovy' : ''].filter(Boolean).join(' · ');
-    const bx = x + r * 0.85;
-    const by = y - r * 0.85;
-    return html`<g class="kl-pin klikbaar" key=${p.id} onClick=${klik(() => opKies({ plek: p }))}>
-      <title>${titel}</title>
-      <circle cx=${x} cy=${y} r=${Math.max(r + 4, 12)} fill="transparent" />
-      ${a ? html`<circle cx=${x} cy=${y} r=${r + 4.5} fill="none" stroke="#1C1C1E" stroke-width="2" />` : null}
-      ${p.keuze && open ? html`<circle class="puls" cx=${x} cy=${y} r=${r + 7} fill="none" stroke=${KEUZE_KLEUR} stroke-width="2.2" />` : null}
-      <circle cx=${x} cy=${y + 1.5} r=${r + 2.2} fill="rgba(0,0,0,0.16)" />
-      <circle cx=${x} cy=${y} r=${r + 2.2} fill=${open ? '#A9AFB8' : '#FFFFFF'} />
-      <circle cx=${x} cy=${y} r=${r} fill=${g.c} />
-      ${groot ? html`<path d=${ICOON[p.fam]} transform=${`translate(${x - 12 * k} ${y - 12 * k}) scale(${k})`} fill="none"
-        stroke=${open ? '#6B7280' : p.groep === 'nee' ? '#3A3A3C' : '#FFFFFF'} stroke-width=${2 / Math.max(k, 0.3)} stroke-linecap="round" stroke-linejoin="round" />` : null}
-      ${p.groep === 'nee' ? html`<path d=${`M${x - r - 2} ${y + r + 2} L${x + r + 2} ${y - r - 2}`} stroke="#3A3A3C" stroke-width="2" />` : null}
-      ${p.groep === 'geboekt' ? html`<g><circle cx=${bx} cy=${by} r="6.5" fill="#FFFFFF" stroke="#11643A" stroke-width="1.4" />
-        <path d=${`M${bx - 2.8} ${by} L${bx - 0.8} ${by + 2} L${bx + 2.9} ${by - 2}`} fill="none" stroke="#11643A" stroke-width="1.8" stroke-linecap="round" /></g>` : null}
-      ${p.keuze && open ? html`<g><circle cx=${x - r * 0.85} cy=${y - r * 0.85} r=${groot ? 8 : 7} fill=${KEUZE_KLEUR} stroke="#FFFFFF" stroke-width="1.4" />
-        <text x=${x - r * 0.85} y=${y - r * 0.85 + 3.4} class="kl-badge" text-anchor="middle">${p.keuze.nummer}</text></g>` : null}
-      ${p.todo && p.groep !== 'geboekt' ? html`<circle cx=${bx} cy=${by} r="4.6" fill=${TODO_KLEUR} stroke="#FFFFFF" stroke-width="1.4" />` : null}
-      ${p.wacht ? html`<circle cx=${x + r * 0.85} cy=${y + r * 0.85} r="3.6" fill=${WACHT_KLEUR} stroke="#FFFFFF" stroke-width="1.2" />` : null}
+    const id = `pins:${p.id}`;
+    for (const m of leden) {
+      plaatsen.set(m.id, { x, y, r });
+      if (m.id === stand.sel) label = { naam: m.naam, x, y: y - r - 11 };
+    }
+    plaatsen.set(id, { x, y, r });
+    const licht = p.groep === 'stil';
+    const a = leden.some((m) => actief(m.id)) || stand.plaats === id || stand.hover === id;
+    const zet = leden.filter((m) => m.aanZet).length;
+    return html`<g class="kl-pin kl-samen klikbaar" key=${id} data-stand=${p.groep} ...${doet(id, `${leden.length} plekken bij elkaar${zet ? `, bij ${zet} ben jij aan zet` : ''}: ${leden.slice(0, 4).map((m) => m.naam).join(', ')}${leden.length > 4 ? ' en meer' : ''}. Toon de lijst.`, () => opKies({ groep: { id, titel: `${leden.length} plekken bij elkaar`, leden } }), zichtbaar, { titel: `${leden.length} plekken bij elkaar`, leden })}>
+      <circle cx=${x} cy=${y} r=${r + 5} fill="transparent" />
+      ${a ? html`<circle class="kl-actief" cx=${x} cy=${y} r=${r + 5} fill="none" stroke="#1C1C1E" stroke-width="2" />` : null}
+      <circle cx=${x} cy=${y + 1.5} r=${r + 2} fill="rgba(0,0,0,0.13)" />
+      <circle class="kl-rand" cx=${x} cy=${y} r=${r} fill=${g.c} stroke=${licht ? g.rand : '#FFFFFF'} stroke-width="2.2" />
+      <text x=${x} y=${y + 4.6} class="kl-aantal" fill=${licht || g.donker ? '#1C1C1E' : '#FFFFFF'} text-anchor="middle">${leden.length}</text>
+      ${leden.some((m) => m.favoriet) ? html`<${Hart} x=${x + r * 0.8} y=${y - r * 0.8} />` : null}
+      ${zet ? html`<circle class="kl-zet" cx=${x + r * 0.85} cy=${y + r * 0.75} r="5.5" fill=${TODO_KLEUR} stroke="#FFFFFF" stroke-width="1.6" />` : null}
     </g>`;
   });
-
-  // Een stippellijn om een groep plekken zonder adres, met hoeveel het er zijn.
-  const stapels = spreid.groepen.map((s) => ({ ...s, xy: punt(s.lat, s.lon) }));
-
+  const breed = label ? label.naam.length * 7.4 + 26 : 0;
   return html`<g class="kl-pins">
-    ${stapels.map((s) => html`<g aria-hidden="true">
-      <circle cx=${s.xy.x} cy=${s.xy.y} r=${s.r + pr} fill="rgba(255,255,255,0.35)" stroke="#7D838C" stroke-width="1.2" stroke-dasharray="4 4" />
-      <text x=${s.xy.x} y=${s.xy.y + s.r + pr + 16} class="kl-stapel" text-anchor="middle">${getal(s.n)} zonder adres${s.plaats ? ` in ${s.plaats}` : ''}</text>
-    </g>`)}
-    ${labels.map((l) => html`<text x=${l.x} y=${l.y} class="kl-plaatslabel" text-anchor="middle">${l.naam}</text>`)}
-    ${pinnen}
+    ${uit}
     ${label ? html`<g class="kl-naam" aria-hidden="true">
-      <rect x=${label.x - (label.naam.length * 7.4 + 26) / 2} y=${label.y - 28} width=${label.naam.length * 7.4 + 26} height="28" rx="14" fill="#1C1C1E" />
+      <rect x=${label.x - breed / 2} y=${label.y - 28} width=${breed} height="28" rx="14" fill="#1C1C1E" />
       <text x=${label.x} y=${label.y - 9.5} text-anchor="middle">${label.naam}</text>
     </g>` : null}
   </g>`;
