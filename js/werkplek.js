@@ -198,6 +198,7 @@ function LeegKanaal({ team, kanaal, ctx }) {
     if (!a || a.cfg.status !== 'actief') {
       return html`<${Leeg} titel="Athena slaapt nog" tekst="Ze start pas als het team vier weken echte cijfers heeft, en alleen als jij dat zegt." />`;
     }
+    if (team.id === 'athena') return html`<${Leeg} titel="Haar advies staat bij het team" tekst="Athena zet haar punten in #advies van het team dat ze controleert, nu Iris." />`;
   }
   if (c.status === 'wacht') return html`<${Leeg} titel=${`${c.naam} wacht`} tekst=${c.statustekst || 'Het team draait nog niet.'} />`;
   if (c.status === 'slaapt') return html`<${Leeg} titel=${`${c.naam} slaapt`} tekst=${c.statustekst || ''} />`;

@@ -174,7 +174,7 @@ export function dagNaam(x = new Date()) {
   return DAG_LANG[x.getDay()];
 }
 
-// ritme: [{ dag: 'wo', tijd: '23:30' }]
+// ritme: [{ dag: 'wo', tijd: '23:30' }]. Met week erbij is het één keer per maand: week 4 op zo is de vierde zondag.
 // Een lichte dagcheck leest geen berichten van Tom, dus die telt hier niet als volgende run.
 export function volgendeRun(ritme, na = new Date()) {
   let beste = null;
@@ -182,11 +182,12 @@ export function volgendeRun(ritme, na = new Date()) {
     if (r.soort === 'dagcheck') continue;
     if (!(r.dag in DAG_NR) || !/^\d{1,2}:\d{2}$/.test(r.tijd || '')) continue;
     const [u, m] = r.tijd.split(':').map(Number);
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < (r.week ? 64 : 8); i++) {
       const t = new Date(na);
       t.setDate(t.getDate() + i);
       t.setHours(u, m, 0, 0);
       if (t.getDay() !== DAG_NR[r.dag] || t <= na) continue;
+      if (r.week && Math.ceil(t.getDate() / 7) !== r.week) continue;
       if (!beste || t < beste) beste = t;
       break;
     }
@@ -205,7 +206,10 @@ export function ritmeTekst(ritme) {
   if (!ritme || !ritme.length) return 'Geen vast ritme';
   // Runs op dezelfde tijd en van dezelfde soort samen: "zo, ma, di 06:47 (dagcheck), za 20:07 (weekrun)".
   const groepen = [];
+  const DAG_VOL = { ma: 'maandag', di: 'dinsdag', wo: 'woensdag', do: 'donderdag', vr: 'vrijdag', za: 'zaterdag', zo: 'zondag' };
+  const TELWOORD = ['', 'eerste', 'tweede', 'derde', 'vierde'];
   for (const r of ritme) {
+    if (r.week) { groepen.push({ tijd: r.tijd, soort: '', dagen: [`elke ${TELWOORD[r.week]} ${DAG_VOL[r.dag]} van de maand`] }); continue; }
     const g = groepen.find((x) => x.tijd === r.tijd && x.soort === (r.soort || ''));
     if (g) g.dagen.push(r.dag);
     else groepen.push({ tijd: r.tijd, soort: r.soort || '', dagen: [r.dag] });

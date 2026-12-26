@@ -55,11 +55,13 @@ export function Bericht({ team, b, ctx, toonTeam = false }) {
   const ingetrokken = !antwoord ? ingetrokkenDoor(team, b.id) : null;
   const label = SOORT_LABEL[b.soort] || String(b.soort || '').toUpperCase();
   const run = veiligeUrl(b.run);
+  // Het advies van Athena staat in de map van het team dat ze controleerde.
+  const vanAthena = b.van === 'athena';
   return html`<article class=${'bericht soort-' + b.soort}>
-    <${Avatar} team=${team.id} size=${34} />
+    <${Avatar} team=${vanAthena ? 'athena' : team.id} size=${34} />
     <div class="bericht-lijf">
       <div class="bericht-kop">
-        <span class="wie">${team.cfg.naam}</span>
+        <span class="wie">${vanAthena ? 'Athena' : team.cfg.naam}</span>
         ${toonTeam ? html`<span class="kanaal-tag">#${b.kanaal}</span>` : null}
         <span class="tijd">${wanneer(b.datum)}</span>
         <span class=${'label l-' + b.soort}>${label}</span>
