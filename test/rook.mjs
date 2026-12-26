@@ -110,6 +110,7 @@ const bestanden = new Map(Object.entries({
   'teams/iris/cijfers-reeks.json': JSON.stringify(IRIS_REEKS, null, 2),
   'teams/iris/berichten/2026-12-18T2203-iris-1.json': JSON.stringify({ id: '2026-12-18T2203-iris-1', team: 'iris', kanaal: 'besluiten', soort: 'besluit', datum: '2026-12-18T22:03:53+01:00', titel: 'Oude keuring', tekst: 'Mag deze gids live?', opties: [{ id: 'a', label: 'Ja' }], als_je_niets_doet: 'Ik wacht.', wacht_op_tom: true }),
   'teams/iris/berichten/2026-12-18T2204-iris-2.json': JSON.stringify({ id: '2026-12-18T2204-iris-2', team: 'iris', kanaal: 'besluiten', soort: 'besluit', datum: '2026-12-18T22:04:53+01:00', titel: 'Nog open besluit', tekst: 'Mag dit?', opties: [{ id: 'a', label: 'Ja' }], als_je_niets_doet: 'Ik wacht.', wacht_op_tom: true }),
+  'teams/iris/berichten/2026-12-26T1644-athena-1.json': JSON.stringify({ id: '2026-12-26T1644-athena-1', team: 'iris', van: 'athena', kanaal: 'advies', soort: 'advies', datum: '2026-12-26T16:44:00+01:00', titel: 'Proefadvies', tekst: 'Zo houden.' }),
   'teams/iris/berichten/2026-12-20T1300-iris-1.json': JSON.stringify({ id: '2026-12-20T1300-iris-1', team: 'iris', kanaal: 'besluiten', soort: 'update', datum: '2026-12-20T13:00:00+01:00', titel: 'De keuring vervalt', tekst: 'Ik zet het zelf live.', trekt_in: ['2026-12-18T2203-iris-1'] }),
   // Coda: cijfers per spoor, segment en variant. Eén segment raakt de stopregel (15 zonder antwoord).
   'teams/coda/stand.md': '# Stand van Coda\n',
@@ -608,6 +609,11 @@ try {
   await page.getByText('Nog geen wijzigingen').waitFor({ timeout: 10000 });
 
   stap = 'Iris: ingetrokken besluit';
+  // Het advies van Athena staat bij Iris, met de naam van Athena erbij.
+  await page.goto(`${basis}/#/t/iris/k/advies`);
+  await page.waitForSelector('.bericht.soort-advies');
+  const wie = await page.textContent('.bericht.soort-advies .wie');
+  if (wie !== 'Athena') throw new Error(`Het advies van Athena staat er met de naam ${wie}`);
   await page.goto(`${basis}/#/t/iris/k/besluiten`);
   await page.getByText('Niet meer nodig: Iris trok dit in').waitFor({ timeout: 10000 });
   if (await page.locator('.antwoord-form').count() !== 1) fouten.push(`Iris: niet precies 1 open besluit met knoppen (${await page.locator('.antwoord-form').count()})`);

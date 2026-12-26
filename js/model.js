@@ -294,7 +294,7 @@ export function verbruik(model) {
 }
 
 export function kanaalBerichten(team, kanaal) {
-  const vanTeam = team.berichten.filter((b) => b.kanaal === kanaal).map((b) => ({ ...b, van: 'team' }));
+  const vanTeam = team.berichten.filter((b) => b.kanaal === kanaal).map((b) => ({ ...b, van: b.van === 'athena' ? 'athena' : 'team' }));
   const vanTom = team.postvak.filter((p) => p.soort === 'bericht' && p.kanaal === kanaal).map((p) => ({ ...p, van: 'tom' }));
   return [...vanTeam, ...vanTom].sort((a, b) => (datum(a.datum) || 0) - (datum(b.datum) || 0));
 }
